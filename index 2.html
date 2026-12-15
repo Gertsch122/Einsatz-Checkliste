@@ -1,0 +1,1458 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Einsatz-Checkliste</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
+<style>
+/* Layout: one-column field app wie Schießbuch: header · view · fixed bottom nav. Tag = Oliv/Sand, Nacht (auto 20–05) = Rot auf Schwarz */
+:root{
+  --bg:#23251A;--hd:#3B3F2B;--chip:#2E3122;--bd:#6B6F4E;--tx:#E8E4CF;--ftx:#F1EEDC;--lbl:#C9C3A6;
+  --onbg:#C2B280;--ontx:#1E2016;--onbd:#C2B280;--sep:#4F5339;--ac:#C2B280;--btnbg:#C2B280;--btntx:#1E2016;
+  --warn:#E8A848;--bar:#C2B280;--hl:#FF7A6E;--hlbg:#C42B1C;--hltx:#FFFFFF;
+  --favbg:#5A1D17;--favtx:#FFD9D3;
+  --ok:#8FDB9A;--okbg:#1E3A23;--due:#F5C25A;--duebg:#45341A;--bad:#FF8A7E;--badbg:#4E1F1A;--nonebg:#2E3122;
+  --mono:'Share Tech Mono',ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+body.night{
+  --bg:#050303;--hd:#0B0505;--chip:#0D0707;--bd:#4A1E1E;--tx:#D98C8C;--ftx:#FF9B9B;--lbl:#B87070;
+  --onbg:#3A0D0D;--ontx:#FF6B6B;--onbd:#FF6B6B;--sep:#2A1010;--ac:#FF6B6B;--btnbg:transparent;--btntx:#FF6B6B;
+  --warn:#FFB0B0;--bar:#B33C3C;--hl:#FFE1DC;--hlbg:#FF3B30;--hltx:#000000;
+  --favbg:#3A0A08;--favtx:#FFB8B0;
+  --ok:#9BD3A0;--okbg:#0E1F11;--due:#F2C46B;--duebg:#261B08;--bad:#FF9A90;--badbg:#300B08;--nonebg:#0D0707;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font-family:var(--mono);font-size:15px;line-height:1.4;transition:background .4s,color .4s;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:600px;margin:0 auto}
+header.top{background:var(--hd);border-bottom:3px solid var(--ac);padding-block:16px 12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.eyebrow{margin:0;font-size:12px;letter-spacing:.16em;color:var(--lbl);text-transform:uppercase}
+h1{margin:2px 0 0;font-size:26px;font-weight:400;letter-spacing:.16em;color:var(--ac)}
+.modebtn{flex:none;min-width:48px;height:48px;padding:0 10px;display:flex;align-items:center;gap:8px;background:transparent;border:1px solid var(--ac);color:var(--ac);font:13px var(--mono);letter-spacing:.08em;border-radius:2px;cursor:pointer}
+main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:4px 24px}
+.sec{padding-block:16px;border-top:1px dashed var(--sep)}
+.sec:first-child{border-top:none}
+.lbl{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--lbl);margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.chip{min-height:44px;padding:0 13px;border:1px solid var(--bd);background:var(--chip);color:var(--tx);font:14px var(--mono);letter-spacing:.03em;border-radius:2px;cursor:pointer;text-transform:uppercase}
+.chip.on{background:var(--onbg);color:var(--ontx);border-color:var(--onbd)}
+.chip.hl{border:2px solid var(--hl);color:var(--hl);font-weight:700}
+.chip.hl.on{background:var(--hlbg);color:var(--hltx);border-color:var(--hlbg)}
+.tag.hl{border-color:var(--hlbg);background:var(--hlbg);color:var(--hltx)}
+.insp{border:1px solid var(--bd);background:var(--nonebg);padding:10px 12px;border-radius:2px}
+.insp .st{font-weight:700;margin:0}
+.insp.ok{background:var(--okbg);border-color:var(--ok)}.insp.ok .st{color:var(--ok)}
+.insp.due{background:var(--duebg);border-color:var(--due)}.insp.due .st{color:var(--due)}
+.insp.bad{background:var(--badbg);border-color:var(--bad)}.insp.bad .st{color:var(--bad)}
+.insp.none .st{color:var(--lbl)}
+.insprow{display:flex;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:6px}
+.insprow .m{color:var(--ftx);min-width:0;overflow-wrap:anywhere}
+.tl{display:grid;grid-template-columns:92px minmax(0,1fr);gap:4px 12px;padding-block:10px;border-bottom:1px solid var(--sep)}
+.tl .d{color:var(--lbl);font-variant-numeric:tabular-nums}
+.tl .t{color:var(--ftx);display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.tl .t b{font-weight:400}
+.tl .x2{grid-column:2;color:var(--lbl);font-size:13px;overflow-wrap:anywhere}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:middle;background:var(--lbl)}
+.dot.shot{background:var(--ac)}.dot.insp{background:var(--ok)}.dot.wm{background:var(--due)}.dot.faultopen{background:var(--bad)}.dot.fault{background:var(--due)}
+.fav{color:var(--due)}
+.chip.favc{background:var(--favbg);color:var(--favtx);border:2px solid var(--hlbg);font-weight:700}
+.chip.favc.on{background:var(--hlbg);color:var(--hltx);border-color:var(--hl);box-shadow:0 0 0 2px var(--hl) inset}
+.wcard.favcard{background:var(--favbg);border-color:var(--hlbg)}
+.wcard.favcard h3,.wcard.favcard p{color:var(--favtx)}
+.custom.favrow{background:var(--favbg);border:1px solid var(--hlbg);padding-inline:10px;margin-bottom:6px;color:var(--favtx)}
+.chip.rmc{border:2px dashed var(--bad);background:transparent;color:var(--tx)}
+.chip.rmon{background:var(--badbg);color:var(--bad);border-style:solid;text-decoration:line-through}
+.pers{font-size:11px;letter-spacing:.1em;border:1px solid var(--ac);color:var(--ac);padding:1px 6px;margin-left:6px;vertical-align:middle}
+.chip.add{border-style:dashed;color:var(--lbl)}
+.chip:focus-visible,.field:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.field{min-height:44px;width:100%;padding:0 12px;background:var(--chip);border:1px solid var(--bd);color:var(--ftx);font:16px var(--mono);border-radius:2px}
+textarea.field{min-height:90px;padding:10px 12px;resize:vertical}
+input[type=date].field{color-scheme:dark}
+.adder{display:flex;gap:8px;margin-top:10px}
+.adder .field{flex:1;min-width:0}
+.btn{min-height:44px;padding:0 16px;background:transparent;color:var(--ac);border:1px solid var(--ac);font:14px var(--mono);letter-spacing:.1em;border-radius:2px;cursor:pointer;text-transform:uppercase}
+.btn.solid{background:var(--btnbg);color:var(--btntx);border:2px solid var(--ac)}
+.btn.big{width:100%;min-height:54px;font-size:18px;letter-spacing:.2em}
+.btn.danger{color:var(--warn);border-color:var(--warn)}
+.err{color:var(--warn);font-size:13px;margin:8px 0 0}
+nav.bottom{position:fixed;left:0;right:0;bottom:0;background:var(--hd);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px));z-index:5}
+nav.bottom .wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+nav.bottom a{min-height:58px;display:flex;align-items:center;justify-content:center;color:var(--lbl);text-decoration:none;letter-spacing:.1em;font-size:14px}
+nav.bottom a[aria-current=page]{color:var(--ac);box-shadow:inset 0 3px 0 var(--ac)}
+.status{font-size:12px;color:var(--lbl);letter-spacing:.06em;margin:12px 0 0}
+.status b{color:var(--warn);font-weight:400}
+/* Buch */
+.month{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0 8px;font-size:12px;letter-spacing:.16em;color:var(--lbl);text-transform:uppercase;border-bottom:1px solid var(--sep);padding-bottom:6px}
+.entry{display:block;width:100%;text-align:left;background:var(--chip);border:1px solid var(--bd);border-radius:2px;color:var(--tx);font:14px var(--mono);padding:12px;margin-bottom:8px;cursor:pointer}
+.entry .l1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.entry .w{color:var(--ftx);font-size:16px;letter-spacing:.04em}
+.entry .n{color:var(--ac);font-variant-numeric:tabular-nums;white-space:nowrap}
+.entry .meta{color:var(--lbl);font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:11px;letter-spacing:.1em;padding:2px 6px;border:1px solid var(--bd);margin:6px 4px 0 0;color:var(--tx)}
+.tag.dirty{border-color:var(--warn);color:var(--warn)}
+.detail{border:1px solid var(--bd);border-top:none;margin:-9px 0 8px;padding:12px;background:var(--bg)}
+.detail p{margin:0 0 8px;overflow-wrap:anywhere}
+.detail .k{color:var(--lbl);font-size:12px;letter-spacing:.12em;text-transform:uppercase;display:block}
+.empty{border:1px dashed var(--bd);padding:24px 16px;text-align:center;color:var(--lbl);margin-top:16px}
+.empty p{margin:0 0 14px}
+/* Stats */
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--sep);border:1px solid var(--sep);margin-top:12px}
+.kpi{background:var(--bg);padding:12px}
+.kpi .v{font-size:26px;color:var(--ftx);font-variant-numeric:tabular-nums}
+.kpi .v.warn{color:var(--warn)}
+.bars{display:grid;gap:10px}
+.bar .t{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.bar .t span:last-child{font-variant-numeric:tabular-nums;color:var(--ftx)}
+.bar .track{height:8px;background:var(--chip);border:1px solid var(--sep);margin-top:4px}
+.bar .fill{height:100%;background:var(--bar)}
+/* Waffen */
+.wcard{border:1px solid var(--bd);background:var(--chip);padding:12px;margin-bottom:8px}
+.wcard h3{margin:0;font-weight:400;font-size:17px;letter-spacing:.06em;color:var(--ftx);text-transform:uppercase;display:flex;justify-content:space-between;gap:8px}
+.wcard p{margin:6px 0 0;font-size:13px;color:var(--lbl)}
+.custom{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--sep);min-height:44px}
+.custom span{overflow-wrap:anywhere;min-width:0}
+.x{min-width:44px;min-height:44px;background:transparent;border:none;color:var(--lbl);font:18px var(--mono);cursor:pointer}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom,0px));background:var(--ac);color:var(--bg);padding:12px 18px;font:14px var(--mono);letter-spacing:.1em;z-index:9;border-radius:2px;max-width:calc(100% - 32px)}
+select.field{appearance:none}
+.profbtn{background:none;border:none;padding:0;min-height:32px;cursor:pointer;font-family:var(--mono);text-align:left;overflow-wrap:anywhere}
+.prof{background:var(--hd);border-bottom:1px solid var(--bd);padding-block:12px 16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.alertbar{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;margin:14px 0 0;padding:12px 14px;background:var(--badbg);border:2px solid var(--bad);color:var(--bad);font:14px var(--mono);border-radius:2px;cursor:pointer}
+.alertbar span{color:var(--tx);overflow-wrap:anywhere}
+.entry.item{border-left-width:1px}
+.entry.item.bad{border-color:var(--bad)}.entry.item.due{border-color:var(--due)}
+.st-bad{color:var(--bad)!important}.st-due{color:var(--due)!important}.st-ok{color:var(--ok)!important}.st-none{color:var(--lbl)!important}
+.sline{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 0;margin-top:8px;font-size:13px;align-items:center}
+.sline .sd{grid-column:2;color:var(--lbl)}
+.dot.ok{background:var(--ok)}.dot.due{background:var(--due)}.dot.bad{background:var(--bad)}.dot.none{background:var(--lbl)}
+nav.bottom a.alert{color:var(--bad)}
+nav.bottom a{font-size:13px;letter-spacing:.03em;text-align:center;padding-inline:2px}
+.h2{margin:0;font-weight:400;font-size:24px;letter-spacing:.06em;color:var(--ftx);overflow-wrap:anywhere}
+.auth{position:fixed;inset:0;z-index:20;background:var(--bg);color:var(--tx);overflow:auto;padding:max(24px,env(safe-area-inset-top,0px)) 16px 32px}
+.authbox{max-width:440px;margin:6vh auto 0}
+.auth h2{margin:4px 0 10px;font-weight:400;font-size:26px;letter-spacing:.12em;color:var(--ac)}
+.auth .ok{color:var(--tx)}
+.wcard.curcard{border-color:var(--ac)}
+.subh{margin:12px 0 6px;font-size:12px;letter-spacing:.14em;color:var(--ac);text-transform:uppercase}
+.irow{border:1px solid var(--bd);background:var(--chip);border-left:4px solid var(--bd);margin-bottom:6px;padding:6px 10px 10px}
+.irow.st-besorgen{border-left-color:var(--bad)}.irow.st-besorgt{border-left-color:var(--due)}.irow.st-gepackt{border-left-color:var(--ok)}.irow.st-nb{opacity:.65}
+.irow.st-nb .nm,.irow.st-gepackt .nm{text-decoration:line-through;text-decoration-thickness:1px}
+.iname{display:block;width:100%;text-align:left;background:none;border:none;color:var(--ftx);font:15px var(--mono);padding:4px 0 8px;cursor:pointer;min-height:36px;letter-spacing:.02em}
+.iname .meta{display:block;color:var(--lbl);font-size:12px;margin-top:2px;overflow-wrap:anywhere}
+.sbtns{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.sb{min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--bg);border:1px solid var(--sep);color:var(--lbl);font:16px var(--mono);border-radius:2px;cursor:pointer;padding:2px;min-width:0}
+.sb small{font-size:10px;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+.sb.on{border-width:2px}
+.sb.s-offen.on{background:var(--onbg);color:var(--ontx);border-color:var(--onbd)}
+.sb.s-besorgen.on{background:var(--badbg);color:var(--bad);border-color:var(--bad)}
+.sb.s-besorgt.on{background:var(--duebg);color:var(--due);border-color:var(--due)}
+.sb.s-gepackt.on{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+.sb.s-nb.on{background:var(--chip);color:var(--tx);border-color:var(--tx)}
+.idet{margin-top:10px;padding-top:10px;border-top:1px dashed var(--sep)}
+.todo{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--sep)}
+.tchk{min-width:44px;min-height:44px;background:none;border:1px solid var(--bd);color:var(--ac);font-size:22px;cursor:pointer;border-radius:2px}
+.tt{display:flex;flex-direction:column;gap:4px;padding-top:4px;color:var(--ftx);overflow-wrap:anywhere;min-width:0}
+.tdue{font-size:12px;color:var(--lbl);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tdue input{background:var(--chip);border:1px solid var(--bd);color:var(--ftx);font:13px var(--mono);min-height:34px;color-scheme:dark;padding:0 6px}
+.todo.bad .tt>span:first-child,.todo.bad .tw{color:var(--bad)}.todo.due .tw{color:var(--due)}
+.tw{font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+.todo.done .tt>span:first-child{text-decoration:line-through;color:var(--lbl)}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.bcol{border:1px solid var(--sep);padding:8px;background:var(--chip);min-width:0}
+.bcol.bc-besorgen{border-top:3px solid var(--bad)}.bcol.bc-besorgt{border-top:3px solid var(--due)}.bcol.bc-gepackt{border-top:3px solid var(--ok)}.bcol.bc-offen{border-top:3px solid var(--lbl)}
+.bitem{display:block;width:100%;text-align:left;background:var(--bg);border:1px solid var(--bd);color:var(--ftx);font:13px var(--mono);padding:8px;margin-bottom:6px;cursor:pointer;border-radius:2px;min-height:44px;overflow-wrap:anywhere}
+.bitem small{display:block;color:var(--lbl);font-size:11px;margin-top:2px}
+.kpi .lbl{margin-bottom:4px}
+optgroup,option{background:var(--chip);color:var(--ftx)}
+.edbox{border:1px dashed var(--ac);padding:12px;margin-top:10px;background:var(--bg)}
+.chip.edc{border-style:dashed;border-color:var(--ac)}
+.ttxt{background:none;border:none;padding:0;text-align:left;color:var(--ftx);font:15px var(--mono);cursor:pointer;min-height:32px;overflow-wrap:anywhere}
+.desclist{margin-top:10px;font-size:13px;color:var(--lbl)}.desclist p{margin:2px 0}.desclist b{color:var(--ftx);font-weight:400}
+.todo2{border:1px solid var(--bd);border-left:4px solid var(--lbl);background:var(--chip);padding:8px 10px 10px;margin-bottom:8px}
+.todo2.ts-teil{border-left-color:var(--due)}.todo2.ts-erledigt{border-left-color:var(--ok);opacity:.8}.todo2.ts-erledigt .ttxt{text-decoration:line-through;color:var(--lbl)}
+.todo2.bad{border-left-color:var(--bad)}.todo2.bad .ttxt{color:var(--bad)}.todo2.bad .tw{color:var(--bad)}.todo2.due .tw{color:var(--due)}
+.todo2.edit{border-left-color:var(--ac)}
+.tmeta{margin:2px 0 0;font-size:12px;color:var(--lbl);letter-spacing:.04em}
+.tnote{margin:8px 0 0;padding:8px 10px;border-left:2px solid var(--sep);background:var(--bg);color:var(--tx);font-size:14px;overflow-wrap:anywhere}
+.tsbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:10px}
+.sb.ts-offen.on{background:var(--onbg);color:var(--ontx);border-color:var(--onbd)}
+.sb.ts-teil.on{background:var(--duebg);color:var(--due);border-color:var(--due)}
+.sb.ts-erledigt.on{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.seg .chip{text-transform:none;font-size:13px;padding:0 8px}
+.rline{margin:12px 0;color:var(--ftx);font-size:16px;letter-spacing:.03em;line-height:1.6;overflow-wrap:anywhere}.rline span{color:var(--ac)}
+.bcard{border:1px solid var(--bd);border-left:4px solid var(--lbl);background:var(--chip);padding:10px 12px 12px;margin-bottom:10px}
+.bcard.done{border-left-color:var(--ok)}.bcard.next{border-left-color:var(--due);border-color:var(--due)}
+.bh{display:flex;justify-content:space-between;gap:8px;align-items:center}.bst{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--lbl)}
+.bcard.done .bst{color:var(--ok)}.bcard.next .bst{color:var(--due)}
+.bpair{margin:4px 0 0;color:var(--ftx);font-size:17px;letter-spacing:.04em}
+.btime{margin:10px 0 0;padding:8px 10px;background:var(--okbg);border:1px solid var(--ok);color:var(--ok)}
+.chip.mini{min-height:36px;font-size:12px;text-transform:none;padding:0 10px}
+input[type=datetime-local].field{color-scheme:dark}
+.btn.lnk{display:inline-flex;align-items:center;text-decoration:none}
+.btn.sm{min-height:38px;font-size:12px;padding:0 10px}
+.rmap{height:380px;margin-top:12px;border:1px solid var(--bd);background:#ddd;z-index:1}
+.rmap a{color:#1a5fb4}
+.rxlist{margin-top:12px}
+.rxs{border:1px solid var(--bd);background:var(--chip);padding:10px 12px;margin-bottom:8px}
+.rxh{display:flex;align-items:center;gap:8px;color:var(--ftx)}.rxh b{font-weight:400;letter-spacing:.06em}
+.rxh .km{color:var(--ac);min-width:64px;font-variant-numeric:tabular-nums}
+.rxn{margin:4px 0 0;color:var(--tx);font-size:14px;overflow-wrap:anywhere}
+.bdot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid #000;vertical-align:middle;margin-right:4px}
+.rxh .off{margin-left:auto;font-size:11px;color:var(--lbl);letter-spacing:.04em}
+.acc{border:1px solid var(--bd)}
+.acch{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0 12px;background:var(--chip);border:0;border-bottom:1px solid var(--sep);color:var(--ftx);font:15px var(--mono);letter-spacing:.08em;text-transform:uppercase;text-align:left;cursor:pointer}
+.acch svg{color:var(--ac);flex:none}.acch.sub{padding-left:28px;font-size:14px;background:var(--bg)}
+.acch .at{flex:1;min-width:0;overflow-wrap:anywhere}.acch .ac{color:var(--lbl);font-size:13px;white-space:nowrap}.acch.has .ac{color:var(--ac)}
+.arow{display:flex;align-items:center;gap:12px;min-height:46px;padding:4px 12px 4px 28px;border-bottom:1px solid var(--sep);color:var(--ftx);cursor:pointer;background:var(--bg)}
+.arow.sub{padding-left:44px}.ack{width:22px;height:22px;accent-color:var(--ac);flex:none;margin:0}
+.an{flex:1;min-width:0;overflow-wrap:anywhere}.an small{display:block;color:var(--lbl);font-size:12px}.aq{color:var(--ac);font-size:13px;white-space:nowrap}
+.afoot{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px 10px 28px;border-bottom:1px solid var(--sep);background:var(--bg)}.afoot.sub{padding-left:44px}
+.shbox{margin-top:10px;padding:10px 12px;border:1px solid var(--ac);background:var(--chip);font-size:14px;color:var(--ftx);line-height:1.6}
+.shbox .code{color:var(--ac);letter-spacing:.2em;font-size:16px}.tmeta .who{color:var(--ac);font-weight:400}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div style="min-width:0">
+      <button class="eyebrow profbtn" id="profBtn" type="button" aria-expanded="false" aria-controls="profPanel">Name und Einheit eintragen ✎</button>
+      <h1 id="appTitle" style="overflow-wrap:anywhere">EINSATZ-CHECKLISTE</h1>
+      <p class="eyebrow" id="modeLabel" style="margin-top:4px">TAGMODUS</p>
+    </div>
+    <button class="modebtn" id="modeBtn" type="button" aria-label="Tag/Nacht-Modus wechseln">
+      <svg id="icoSun" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg id="icoMoon" hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <span id="modeShort">AUTO</span>
+    </button>
+  </div>
+</header>
+<div class="prof" id="profPanel" hidden>
+  <div class="wrap">
+    <div class="grid2">
+      <div><label class="lbl" for="pName">Name</label><input class="field" id="pName" maxlength="60" autocomplete="name" placeholder="Vor- und Nachname"></div>
+      <div><label class="lbl" for="pUnit">Einheit</label><input class="field" id="pUnit" maxlength="60" placeholder="Einheit / Dienststelle">
+    <label class="lbl" for="pTitle" style="margin-top:12px">Überschrift</label>
+    <input class="field" id="pTitle" maxlength="40" placeholder="Einsatz-Checkliste"></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn solid" id="pSave" type="button">Speichern</button><button class="btn" id="pCancel" type="button">Schließen</button></div>
+    <p class="status" id="acct" style="margin-top:12px"></p>
+  </div>
+</div>
+<main><div class="wrap" id="view"></div></main>
+<nav class="bottom" aria-label="Hauptnavigation">
+  <div class="wrap">
+    <a href="#einsaetze" data-v="einsaetze">EINSÄTZE</a>
+    <a href="#packliste" data-v="packliste">PACKLISTE</a>
+    <a href="#todo" data-v="todo">TO-DO</a>
+    <a href="#uebersicht" data-v="uebersicht">ÜBERSICHT</a>
+  </div>
+</nav>
+<div class="toast" id="toast" hidden role="status"></div>
+<div class="auth" id="auth" hidden role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="authbox">
+    <p class="eyebrow" id="authApp">EINSATZ-CHECKLISTE</p>
+    <h2 id="authTitle">ANMELDUNG</h2>
+    <p class="status" id="authInfo">Mit Anmeldung werden deine Daten online gespeichert und sind auf all deinen Geräten verfügbar. Jeder sieht nur seine eigenen Daten. Gleiches Konto wie Schießbuch und Batterieverwaltung möglich.</p>
+    <div id="aMailWrap"><label class="lbl" for="aMail" style="margin-top:14px">E-Mail</label><input class="field" id="aMail" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false"></div>
+    <div id="aPwWrap"><label class="lbl" for="aPw" style="margin-top:12px">Passwort (mind. 8 Zeichen)</label><input class="field" id="aPw" type="password" autocomplete="current-password"></div>
+    <p class="err" id="aErr" hidden role="alert"></p>
+    <div class="row" style="margin-top:16px"><button class="btn solid" id="aLogin" type="button">Anmelden</button><button class="btn" id="aSignup" type="button">Neu registrieren</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="aForgot" type="button">Passwort vergessen</button><button class="btn" id="aLocal" type="button">Ohne Anmeldung</button></div>
+    <p class="status" id="aLocalInfo" style="margin-top:10px">„Ohne Anmeldung“: Daten bleiben nur in diesem Browser auf diesem Gerät.</p>
+  </div>
+</div>
+<script>
+(function(){
+'use strict';
+const GEO_RAW=`Afghanistan:Kabul|Kandahar|Herat|Mazar-i-Sharif|Dschalalabad|Kundus
+Ägypten:Kairo|Alexandria|Gizeh|Luxor|Hurghada
+Albanien:Tirana|Durrës|Shkodra
+Algerien:Algier|Oran|Constantine
+Andorra:Andorra la Vella
+Angola:Luanda
+Antigua und Barbuda:Saint John's
+Äquatorialguinea:Malabo
+Argentinien:Buenos Aires|Córdoba|Rosario|Mendoza
+Armenien:Jerewan|Gjumri
+Aserbaidschan:Baku|Gandscha
+Äthiopien:Addis Abeba|Dire Dawa|Mek'ele|Gondar|Bahir Dar
+Australien:Canberra|Sydney|Melbourne|Brisbane|Perth
+Bahamas:Nassau
+Bahrain:Manama
+Bangladesch:Dhaka|Chittagong
+Barbados:Bridgetown
+Belarus:Minsk|Brest|Gomel|Grodno
+Belgien:Brüssel|Antwerpen|Gent|Lüttich
+Belize:Belmopan|Belize City
+Benin:Porto-Novo|Cotonou
+Bhutan:Thimphu
+Bolivien:Sucre|La Paz|Santa Cruz
+Bosnien und Herzegowina:Sarajevo|Banja Luka|Mostar|Tuzla|Zenica|Bihać
+Botswana:Gaborone
+Brasilien:Brasília|São Paulo|Rio de Janeiro|Salvador|Manaus
+Brunei:Bandar Seri Begawan
+Bulgarien:Sofia|Plowdiw|Warna|Burgas
+Burkina Faso:Ouagadougou|Bobo-Dioulasso
+Burundi:Gitega|Bujumbura
+Chile:Santiago de Chile|Valparaíso|Antofagasta
+China:Peking|Shanghai|Guangzhou|Shenzhen|Chengdu|Hongkong
+Costa Rica:San José
+Dänemark:Kopenhagen|Aarhus|Odense
+Demokratische Republik Kongo:Kinshasa|Lubumbashi|Goma|Bukavu
+Deutschland:Berlin|Hamburg|München|Köln|Frankfurt am Main|Stuttgart
+Dominica:Roseau
+Dominikanische Republik:Santo Domingo|Punta Cana
+Dschibuti:Dschibuti
+Ecuador:Quito|Guayaquil
+El Salvador:San Salvador
+Elfenbeinküste:Yamoussoukro|Abidjan
+Eritrea:Asmara
+Estland:Tallinn|Tartu
+Eswatini:Mbabane
+Fidschi:Suva
+Finnland:Helsinki|Espoo|Tampere|Turku
+Frankreich:Paris|Marseille|Lyon|Toulouse|Nizza|Straßburg
+Gabun:Libreville
+Gambia:Banjul
+Georgien:Tiflis|Batumi|Kutaissi
+Ghana:Accra|Kumasi
+Grenada:Saint George's
+Griechenland:Athen|Thessaloniki|Patras|Heraklion
+Guatemala:Guatemala-Stadt
+Guinea:Conakry
+Guinea-Bissau:Bissau
+Guyana:Georgetown
+Haiti:Port-au-Prince|Cap-Haïtien
+Honduras:Tegucigalpa|San Pedro Sula
+Indien:Neu-Delhi|Mumbai|Bangalore|Kalkutta|Chennai|Hyderabad
+Indonesien:Jakarta|Surabaya|Denpasar (Bali)|Medan
+Irak:Bagdad|Erbil|Basra|Mossul|Kirkuk|Sulaimaniyya
+Iran:Teheran|Maschhad|Isfahan|Täbris|Schiras
+Irland:Dublin|Cork|Galway
+Island:Reykjavík
+Israel:Jerusalem|Tel Aviv|Haifa
+Italien:Rom|Mailand|Neapel|Turin|Florenz|Venedig
+Jamaika:Kingston|Montego Bay
+Japan:Tokio|Osaka|Kyoto|Yokohama
+Jemen:Sanaa|Aden
+Jordanien:Amman|Irbid|Akaba
+Kambodscha:Phnom Penh|Siem Reap
+Kamerun:Yaoundé|Douala
+Kanada:Ottawa|Toronto|Montreal|Vancouver|Calgary
+Kap Verde:Praia
+Kasachstan:Astana|Almaty|Schymkent
+Katar:Doha
+Kenia:Nairobi|Mombasa|Kisumu
+Kirgisistan:Bischkek|Osch
+Kiribati:South Tarawa
+Kolumbien:Bogotá|Medellín|Cali|Cartagena
+Komoren:Moroni
+Kosovo:Pristina|Prizren|Mitrovica|Peja
+Kroatien:Zagreb|Split|Rijeka|Dubrovnik
+Kuba:Havanna|Santiago de Cuba
+Kuwait:Kuwait-Stadt
+Laos:Vientiane
+Lesotho:Maseru
+Lettland:Riga|Daugavpils
+Libanon:Beirut|Tripoli|Sidon|Tyros
+Liberia:Monrovia
+Libyen:Tripolis|Bengasi|Misrata
+Liechtenstein:Vaduz
+Litauen:Vilnius|Kaunas|Klaipėda
+Luxemburg:Luxemburg
+Madagaskar:Antananarivo
+Malawi:Lilongwe|Blantyre
+Malaysia:Kuala Lumpur|George Town|Johor Bahru
+Malediven:Malé
+Mali:Bamako|Gao|Timbuktu|Mopti
+Malta:Valletta
+Marokko:Rabat|Casablanca|Marrakesch|Tanger|Fès
+Marshallinseln:Majuro
+Mauretanien:Nouakchott
+Mauritius:Port Louis
+Mexiko:Mexiko-Stadt|Guadalajara|Monterrey|Cancún|Tijuana
+Mikronesien:Palikir
+Moldau:Chișinău|Tiraspol|Bălți
+Monaco:Monaco
+Mongolei:Ulaanbaatar
+Montenegro:Podgorica|Nikšić|Budva|Bar|Kotor|Herceg Novi
+Mosambik:Maputo|Beira
+Myanmar:Naypyidaw|Rangun|Mandalay
+Namibia:Windhoek|Walvis Bay
+Nauru:Yaren
+Nepal:Kathmandu|Pokhara
+Neuseeland:Wellington|Auckland|Christchurch
+Nicaragua:Managua
+Niederlande:Amsterdam|Den Haag|Rotterdam|Utrecht
+Niger:Niamey|Agadez
+Nigeria:Abuja|Lagos|Kano|Port Harcourt
+Nordkorea:Pjöngjang
+Nordmazedonien:Skopje|Bitola|Ohrid
+Norwegen:Oslo|Bergen|Trondheim|Stavanger
+Oman:Maskat|Salala
+Österreich:Wien|Graz|Linz|Salzburg|Innsbruck|Klagenfurt
+Pakistan:Islamabad|Karatschi|Lahore|Peschawar|Rawalpindi|Quetta
+Palästina:Ramallah|Gaza|Hebron|Ostjerusalem
+Palau:Ngerulmud
+Panama:Panama-Stadt
+Papua-Neuguinea:Port Moresby
+Paraguay:Asunción
+Peru:Lima|Cusco|Arequipa
+Philippinen:Manila|Cebu|Davao
+Polen:Warschau|Krakau|Danzig|Breslau|Posen|Rzeszów
+Portugal:Lissabon|Porto|Faro
+Republik Kongo:Brazzaville|Pointe-Noire
+Ruanda:Kigali
+Rumänien:Bukarest|Cluj-Napoca|Timișoara|Iași|Constanța
+Russland:Moskau|Sankt Petersburg|Nowosibirsk|Jekaterinburg|Kasan
+Salomonen:Honiara
+Sambia:Lusaka|Ndola
+Samoa:Apia
+San Marino:San Marino
+São Tomé und Príncipe:São Tomé
+Saudi-Arabien:Riad|Dschidda|Mekka|Medina|Dammam
+Schweden:Stockholm|Göteborg|Malmö
+Schweiz:Bern|Zürich|Genf|Basel|Lausanne
+Senegal:Dakar|Saint-Louis
+Serbien:Belgrad|Novi Sad|Niš|Kragujevac|Subotica
+Seychellen:Victoria
+Sierra Leone:Freetown
+Simbabwe:Harare|Bulawayo
+Singapur:Singapur
+Slowakei:Bratislava|Košice|Žilina
+Slowenien:Ljubljana|Maribor|Koper
+Somalia:Mogadischu|Hargeisa|Kismayo
+Spanien:Madrid|Barcelona|Valencia|Sevilla|Bilbao
+Sri Lanka:Colombo|Kandy
+St. Kitts und Nevis:Basseterre
+St. Lucia:Castries
+St. Vincent und die Grenadinen:Kingstown
+Südafrika:Pretoria|Kapstadt|Johannesburg|Durban
+Sudan:Khartum|Port Sudan|Omdurman
+Südkorea:Seoul|Busan|Incheon
+Südsudan:Juba
+Suriname:Paramaribo
+Syrien:Damaskus|Aleppo|Homs|Latakia
+Tadschikistan:Duschanbe|Chudschand
+Taiwan:Taipeh|Kaohsiung
+Tansania:Dodoma|Daressalam|Arusha|Sansibar
+Thailand:Bangkok|Chiang Mai|Phuket
+Timor-Leste:Dili
+Togo:Lomé
+Tonga:Nukuʻalofa
+Trinidad und Tobago:Port of Spain
+Tschad:N'Djamena|Abéché
+Tschechien:Prag|Brünn|Ostrava|Pilsen
+Tunesien:Tunis|Sfax|Sousse
+Türkei:Ankara|Istanbul|Izmir|Antalya|Gaziantep
+Turkmenistan:Aşgabat
+Tuvalu:Funafuti
+Uganda:Kampala|Entebbe|Gulu
+Ukraine:Kiew|Charkiw|Odessa|Dnipro|Lwiw|Saporischschja|Mykolajiw|Cherson|Uschhorod
+Ungarn:Budapest|Debrecen|Szeged|Pécs
+Uruguay:Montevideo
+Usbekistan:Taschkent|Samarkand|Buchara
+Vanuatu:Port Vila
+Vatikanstadt:Vatikanstadt
+Venezuela:Caracas|Maracaibo|Valencia
+Vereinigte Arabische Emirate:Abu Dhabi|Dubai|Schardscha
+Vereinigte Staaten:Washington, D.C.|New York|Los Angeles|Chicago|Houston|Miami|San Francisco
+Vereinigtes Königreich:London|Birmingham|Manchester|Edinburgh|Glasgow|Belfast
+Vietnam:Hanoi|Ho-Chi-Minh-Stadt|Da Nang
+Zentralafrikanische Republik:Bangui
+Zypern:Nikosia|Limassol|Larnaka|Paphos`;
+const GEO={};GEO_RAW.split('\n').forEach(l=>{const i=l.indexOf(':');GEO[l.slice(0,i)]=l.slice(i+1).split('|').filter(Boolean)});
+
+const DEF={
+  top:['Ukraine','Pakistan','Afghanistan','Irak','Äthiopien','Serbien','Montenegro','Bosnien und Herzegowina'],
+  cats:['Dokumente','Technik','Waffen','Zubehör','Bekleidung','Sanität','Sonstiges'],
+  catalog:{
+    'Dokumente':{'':['Diplomatenpass','Dienstpass','Reisepass (privat)','ISOPREP','Sonstige Dokumente']},
+    'Technik':{'':['Funkgerät','Nachtsichtgerät','Stirnlampe','GPS-Gerät','Garmin inReach','Protegear','Powerbank','Satellitentelefon','Starlink','Bewegungssensoren','WLAN-Kamera','Wildkamera','Zello','Zello PTT','Kabel (diverse)','Ladegeräte (diverse)']},
+    'Waffen':{'Pistole':['Glock 17','Glock 17 M','Glock 19','Glock 26','Glock 43X','Glock 44 SD'],'Maschinenpistole':['APC 9','MP7 SD'],'Sturmgewehr':['StG 77 .300','StG 77 5,56 mm'],
+      'Präzisionsgewehr':['SBR .300','Steyr DMR','SSG 08','SSG .338','HS 50'],'Granatwerfer':['MZP'],'Flinte':['Fabarm']},
+    'Zubehör':{'':[]},'Bekleidung':{'':[]},'Sanität':{'':[]},'Sonstiges':{'':[]}
+  },
+  todos:['Reisepass-Gültigkeit prüfen','Visum beantragen','Impfungen prüfen','ISOPREP aktualisieren','Waffen-Ausfuhr / Genehmigungen','Versicherung prüfen','Einsatzbefehl / Unterlagen']
+};
+const ST=[{k:'offen',i:'⬜',s:'Offen',t:'Offen'},{k:'besorgen',i:'🛒',s:'Besorgen',t:'Zu besorgen'},{k:'besorgt',i:'📦',s:'Besorgt',t:'Besorgt / Abgeholt'},{k:'gepackt',i:'🎒',s:'Gepackt',t:'Eingepackt'},{k:'nb',i:'➖',s:'N. b.',t:'Nicht benötigt'}];
+const STK=Object.fromEntries(ST.map(x=>[x.k,x]));
+const NEXT={offen:'besorgen',besorgen:'besorgt',besorgt:'gepackt',gepackt:'gepackt',nb:'offen'};
+const blankS=()=>({name:'',unit:'',title:'Einsatz-Checkliste',nightFrom:20,dayFrom:5,cats:[],subs:{},items:{},hidden:{cats:[],subs:[],items:[],todos:[],top:[]},countries:[],cities:{},top:[],todoTpl:[],missions:[],templates:[],cur:null});
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const SEED={"title": "Einsatz-Checkliste", "nightFrom": 20, "dayFrom": 5, "catalog": [{"id": "mws6xirm54p35", "name": "Dokumente", "subs": [{"id": "mws6xirmxzan6", "name": "", "items": [{"id": "mws6xirmtemtg", "qty": 1, "desc": "", "name": "Diplomatenpass"}, {"id": "mws6xirml35zy", "qty": 1, "desc": "", "name": "Dienstpass"}, {"id": "mws6xirm11rpm", "qty": 1, "desc": "", "name": "Reisepass (privat)"}, {"id": "mws6xirm6nwps", "qty": 1, "desc": "", "name": "ISOPREP"}, {"id": "mws6xirmsksxs", "qty": 1, "desc": "", "name": "Sonstige Dokumente"}]}]}, {"id": "mws6xirmflvux", "name": "Technik", "subs": [{"id": "mws6xirmssrvu", "name": "", "items": [{"id": "mws6xirmh5rde", "qty": 1, "desc": "", "name": "Funkgerät"}, {"id": "mws6xirmpinus", "qty": 1, "desc": "", "name": "Nachtsichtgerät"}, {"id": "mws6xirmk2mje", "qty": 1, "desc": "", "name": "Stirnlampe"}, {"id": "mws6xirmoesf3", "qty": 1, "desc": "", "name": "GPS-Gerät"}, {"id": "mws6xirmjdi94", "qty": 1, "desc": "", "name": "Protegear"}, {"id": "mws6xirmvq21v", "qty": 1, "desc": "", "name": "Powerbank"}, {"id": "mws6xirmsa3lo", "qty": 1, "desc": "", "name": "Satellitentelefon"}, {"id": "mws6xirmeeark", "qty": 1, "desc": "", "name": "Starlink"}, {"id": "mws6xirmx4iwh", "qty": 1, "desc": "", "name": "Bewegungssensoren"}, {"id": "mws6xirmufe30", "qty": 1, "desc": "", "name": "WLAN-Kamera"}, {"id": "mws6xirmj494x", "qty": 1, "desc": "", "name": "Wildkamera"}, {"id": "mws6xirm95q3k", "qty": 1, "desc": "", "name": "Zello"}, {"id": "mws6xirmuezqr", "qty": 1, "desc": "", "name": "Zello PTT"}, {"id": "mws6xirmnn3w2", "qty": 1, "desc": "", "name": "Kabel (diverse)"}, {"id": "mws6xirmmzxeu", "qty": 1, "desc": "", "name": "Ladegeräte (diverse)"}, {"id": "mws6xirmtn4f9", "qty": 1, "desc": "", "name": "Recce Handy"}, {"id": "mws72fl1y4i71", "qty": 1, "desc": "Mit Ladegerät", "name": "EA1 Laptop"}, {"id": "mws72vnc74pxo", "qty": 1, "desc": "Mit Ladegerät", "name": "EA 2 Laptop"}, {"id": "mwt0qfuzrvsu0", "qty": 4, "desc": "", "name": "PS Garnitur USB-C (Zello)"}]}]}, {"id": "mws6xirmzd12o", "name": "Waffen", "subs": [{"id": "mws6xirmtjqxz", "name": "Pistole", "items": [{"id": "mws6xirm7e141", "qty": 1, "desc": "", "name": "Glock 17"}, {"id": "mws6xirm22tf8", "qty": 1, "desc": "", "name": "Glock 17 M"}, {"id": "mws6xirm1ywqp", "qty": 1, "desc": "", "name": "Glock 19"}, {"id": "mws6xirmo6ab6", "qty": 1, "desc": "", "name": "Glock 26"}, {"id": "mws6xirmx9h8k", "qty": 1, "desc": "", "name": "Glock 43X"}, {"id": "mws6xirmyemnd", "qty": 1, "desc": "", "name": "Glock 44 SD"}]}, {"id": "mws6xirm5col9", "name": "Maschinenpistole", "items": [{"id": "mws6xirmezfim", "qty": 1, "desc": "", "name": "APC 9"}, {"id": "mws6xirm9cg0e", "qty": 1, "desc": "", "name": "MP7 SD"}]}, {"id": "mws6xirm6xmq6", "name": "Sturmgewehr", "items": [{"id": "mws6xirm0sszq", "qty": 1, "desc": "", "name": "StG 77 .300"}, {"id": "mws6xirmdqyvl", "qty": 1, "desc": "", "name": "StG 77 5,56 mm"}]}, {"id": "mws6xirmnuv0m", "name": "Präzisionsgewehr", "items": [{"id": "mws6xirmqisgy", "qty": 1, "desc": "", "name": "SBR .300"}, {"id": "mws6xirm34x1y", "qty": 1, "desc": "", "name": "Steyr DMR"}, {"id": "mws6xirmtq1yf", "qty": 1, "desc": "", "name": "SSG 08"}, {"id": "mws6xirm9cbqs", "qty": 1, "desc": "", "name": "SSG .338"}, {"id": "mws6xirmhwpyn", "qty": 1, "desc": "", "name": "HS 50"}]}, {"id": "mws6xirmbw0je", "name": "Granatwerfer", "items": [{"id": "mws6xirmlgxwa", "qty": 1, "desc": "", "name": "MZP"}]}, {"id": "mws6xirmxpvck", "name": "Flinte", "items": [{"id": "mws6xirm1uxcq", "qty": 1, "desc": "", "name": "Fabarm"}]}]}, {"id": "mws6xirmoq27x", "name": "Bekleidung", "subs": [{"id": "mws6xirmh77v1", "name": "", "items": [{"id": "mws6xirm2ir7d", "qty": 1, "desc": "", "name": "Haube"}, {"id": "mws6xirmoxj6e", "qty": 1, "desc": "", "name": "Jacke"}, {"id": "mws6xirmi0sh0", "qty": 1, "desc": "", "name": "Parker"}, {"id": "mws6xirmht29x", "qty": 1, "desc": "", "name": "Jean"}, {"id": "mws6xirms7xer", "qty": 1, "desc": "", "name": "Sonnenbrille"}]}]}, {"id": "mws6xirmz76wx", "name": "Sanität", "subs": [{"id": "mws6xirmwd6p8", "name": "", "items": [{"id": "mws6xirm8h968", "qty": 1, "desc": "", "name": "Persönliche IFAK"}, {"id": "mws6xirmo21su", "qty": 1, "desc": "", "name": "TQ am Mann"}, {"id": "mws6xirmmbh4y", "qty": 1, "desc": "", "name": "Israeli Bandage klein am Mann"}, {"id": "mws6xirmle9d4", "qty": 1, "desc": "", "name": "Großer San Rucksack"}, {"id": "mws6xirmn7qui", "qty": 1, "desc": "", "name": "Mittlerer SAN Rucksack"}]}]}, {"id": "mws6xirm6h1nn", "name": "Sonstiges", "subs": [{"id": "mws6xirmypnz0", "name": "", "items": [{"id": "mws6xirmsram4", "qty": 1, "desc": "", "name": "Bauchtasche Zivil"}, {"id": "mws6xirm8nxce", "qty": 1, "desc": "", "name": "Fluchtkette mit Handschellenschlüssel"}, {"id": "mws6xirm5ni66", "qty": 1, "desc": "", "name": "Airalo pakete"}, {"id": "mws6xirm4nltp", "qty": 1, "desc": "", "name": "Messer"}]}]}, {"id": "mws6xirmfeoaq", "name": "Schutzausrüstung", "subs": [{"id": "mws6xirmusjit", "name": "", "items": [{"id": "mws6xirm6bxlj", "qty": 1, "desc": "", "name": "Unterziehweste leicht"}, {"id": "mws6xirmzi1hk", "qty": 1, "desc": "", "name": "Unterziehweste Standard"}, {"id": "mws6xirmxij79", "qty": 1, "desc": "", "name": "Plattenträger Zivil schwarz"}, {"id": "mws6xirmtj0q6", "qty": 1, "desc": "", "name": "Plattenträger Standard"}, {"id": "mwt7ots45dq15", "qty": 1, "desc": "Mit NSG", "name": "OPs Core Helm"}]}]}, {"id": "mws6xirm1clcv", "name": "Rucksäcke", "subs": [{"id": "mws6xirmfsf55", "name": "", "items": [{"id": "mws6xirm2iqeo", "qty": 1, "desc": "", "name": "Rucksack klein blau Zivil"}, {"id": "mws6xirm05qlt", "qty": 1, "desc": "", "name": "Fluchtrucksack"}]}]}, {"id": "mws6xirmpmox0", "name": "Kleinmaterial/Zubehör", "subs": [{"id": "mws6xirmalmgb", "name": "", "items": [{"id": "mws6xirm74bl7", "qty": 1, "desc": "", "name": "Panzertape"}, {"id": "mws6xirmgqb0x", "qty": 1, "desc": "", "name": "Diverse Ersatzbatterien"}, {"id": "mwszm9rfesfbk", "qty": 1, "desc": "", "name": "Türkeil"}]}]}], "todoList": ["Reisepass-Gültigkeit prüfen", "Visum beantragen", "Impfungen prüfen", "ISOPREP aktualisieren", "Waffen-Ausfuhr / Genehmigungen", "Versicherung prüfen", "Einsatzbefehl / Unterlagen", "Airalo Datenpaket anlegen", "Mission in ATAK anlegen", "Zello Einsatzgruppe anlegen", "MCC Installieren", "Aufklärungsmappe erstellen", "Protegear aktivieren", "Daten für SIM Karte Ausland bei IKT beantragen", "Erkundung Hotel durchführen", "Erkundungsmappe Hotel anfertigen", "Hotel Eigensicherung durchführen"], "topList": ["Ukraine", "Pakistan", "Afghanistan", "Irak", "Äthiopien", "Serbien", "Montenegro", "Bosnien und Herzegowina"], "templates": [{"id": "sdoaro6l2w89g", "name": "Personenschutz Standard", "items": [{"cat": "Dokumente", "sub": "", "name": "Reisepass (privat)", "qty": 1, "note": ""}, {"cat": "Dokumente", "sub": "", "name": "Dienstpass", "qty": 1, "note": ""}, {"cat": "Technik", "sub": "", "name": "Stirnlampe", "qty": 1, "note": ""}, {"cat": "Technik", "sub": "", "name": "GPS-Gerät", "qty": 3, "note": ""}, {"cat": "Technik", "sub": "", "name": "Protegear", "qty": 1, "note": ""}, {"cat": "Technik", "sub": "", "name": "Powerbank", "qty": 1, "note": ""}, {"cat": "Technik", "sub": "", "name": "Satellitentelefon", "qty": 2, "note": ""}, {"cat": "Technik", "sub": "", "name": "Bewegungssensoren", "qty": 3, "note": "Koffer Komplettset‘s mit Beschreibung"}, {"cat": "Technik", "sub": "", "name": "WLAN-Kamera", "qty": 1, "note": "Reolink EA"}, {"cat": "Technik", "sub": "", "name": "Wildkamera", "qty": 1, "note": "Koffer mit 2 Kameras und Zubehör"}, {"cat": "Technik", "sub": "", "name": "Zello", "qty": 1, "note": ""}, {"cat": "Technik", "sub": "", "name": "Zello PTT", "qty": 1, "note": ""}, {"cat": "Technik", "sub": "", "name": "Ladegeräte (diverse)", "qty": 1, "note": ""}, {"cat": "Waffen", "sub": "Pistole", "name": "Glock 17 M", "qty": 1, "note": ""}, {"cat": "Waffen", "sub": "Maschinenpistole", "name": "APC 9", "qty": 3, "note": ""}, {"cat": "Bekleidung", "sub": "", "name": "Haube", "qty": 1, "note": ""}, {"cat": "Bekleidung", "sub": "", "name": "Jacke", "qty": 1, "note": ""}, {"cat": "Bekleidung", "sub": "", "name": "Parker", "qty": 1, "note": ""}, {"cat": "Bekleidung", "sub": "", "name": "Jean", "qty": 1, "note": ""}, {"cat": "Schutzausrüstung", "sub": "", "name": "Unterziehweste leicht", "qty": 1, "note": ""}, {"cat": "Schutzausrüstung", "sub": "", "name": "Plattenträger Zivil schwarz", "qty": 1, "note": ""}, {"cat": "Rucksäcke", "sub": "", "name": "Rucksack klein blau Zivil", "qty": 1, "note": ""}, {"cat": "Sanität", "sub": "", "name": "Persönliche IFAK", "qty": 1, "note": ""}, {"cat": "Sanität", "sub": "", "name": "TQ am Mann", "qty": 1, "note": ""}, {"cat": "Sanität", "sub": "", "name": "Israeli Bandage klein am Mann", "qty": 1, "note": ""}, {"cat": "Sonstiges", "sub": "", "name": "Bauchtasche Zivil", "qty": 1, "note": ""}, {"cat": "Kleinmaterial/Zubehör", "sub": "", "name": "Panzertape", "qty": 1, "note": ""}, {"cat": "Sonstiges", "sub": "", "name": "Fluchtkette mit Handschellenschlüssel", "qty": 1, "note": ""}, {"cat": "Sonstiges", "sub": "", "name": "Airalo pakete", "qty": 4, "note": "Recce1-4"}, {"cat": "Bekleidung", "sub": "", "name": "Sonnenbrille", "qty": 1, "note": ""}, {"cat": "Sonstiges", "sub": "", "name": "Messer", "qty": 1, "note": ""}, {"cat": "Kleinmaterial/Zubehör", "sub": "", "name": "Diverse Ersatzbatterien", "qty": 1, "note": ""}, {"cat": "Rucksäcke", "sub": "", "name": "Fluchtrucksack", "qty": 1, "note": ""}, {"cat": "Technik", "sub": "", "name": "EA 2 Laptop", "qty": 1, "note": "Mit Ladegerät"}, {"cat": "Technik", "sub": "", "name": "Nachtsichtgerät", "qty": 1, "note": ""}, {"cat": "Sanität", "sub": "", "name": "Großer San Rucksack", "qty": 1, "note": ""}, {"cat": "Kleinmaterial/Zubehör", "sub": "", "name": "Türkeil", "qty": 1, "note": ""}, {"cat": "Technik", "sub": "", "name": "Kabel (diverse)", "qty": 1, "note": ""}, {"cat": "Technik", "sub": "", "name": "Funkgerät", "qty": 1, "note": ""}, {"cat": "Technik", "sub": "", "name": "PS Garnitur USB-C (Zello)", "qty": 4, "note": ""}, {"cat": "Technik", "sub": "", "name": "Recce Handy", "qty": 4, "note": "Recce 1,2,3,4"}, {"cat": "Schutzausrüstung", "sub": "", "name": "OPs Core Helm", "qty": 1, "note": "Mit NSG"}], "todos": ["Reisepass-Gültigkeit prüfen", "Impfungen prüfen", "ISOPREP aktualisieren", "Waffen-Ausfuhr / Genehmigungen", "Einsatzbefehl / Unterlagen", "MCC Installieren", "Aufklärungsmappe erstellen", "Zello Einsatzgruppe anlegen", "Mission in ATAK anlegen", "Airalo Datenpaket anlegen", "Protegear aktivieren", "Daten für SIM Karte Ausland bei IKT beantragen", "Erkundung Hotel durchführen", "Erkundungsmappe Hotel anfertigen", "Hotel Eigensicherung durchführen"]}], "missions": [], "geoCache": {"Wien, Österreich": [48.20835, 16.3725], "Gruškovje, Slowenien": [46.27654, 15.86527], "Karasovići, Kroatien": [42.50559, 18.40151], "Podgorica, Montenegro": [42.44152, 19.26211], "Spielfeld, Österreich": [46.70671, 15.63332], "Wiener Neustadt, Österreich": [47.81318, 16.24412]}};
+const freshS=()=>Object.assign(blankS(),JSON.parse(JSON.stringify(SEED)));
+let S=LS.get('ck_data',null)?Object.assign(blankS(),LS.get('ck_data',null)):freshS();
+let themeMode=LS.get('ck_theme','auto');
+let shConfirm=false,packFor='gemeinsam',catEdit=false,accOpen=[],joinOpen=false,shBusy=false,shAgain=false;
+let view='einsaetze',mForm=null,openItem=null,addOpen=false,addCat=null,addSub=null,fStatus='alle',showClosed=false,adderOpen=null,rmMode={key:null,sel:[]},edMode={key:null,v:null},tdEdit=null,tplEdit=null,todoTab='aufgaben',tripSel=null,routeEdit=false,confirmDel=false,boardOpen=true;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const fmtD=s=>{const p=(s||'').split('-');return p.length===3?p[2]+'.'+p[1]+'.'+p[0]:(s||'–')};
+const dayDiff=(a,b)=>Math.round((Date.parse(a+'T12:00:00')-Date.parse(b+'T12:00:00'))/864e5);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const clone=x=>JSON.parse(JSON.stringify(x));
+const H=k=>((S.hidden||{})[k]||[]);
+function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2400)}
+function hide(k,v){S.hidden=S.hidden||{};S.hidden[k]=S.hidden[k]||[];if(!S.hidden[k].includes(v))S.hidden[k].push(v)}
+function unhide(k,v){if(S.hidden&&S.hidden[k])S.hidden[k]=S.hidden[k].filter(x=>x!==v)}
+
+/* ---------- Katalog ---------- */
+const catsL0=()=>DEF.cats.concat(S.cats||[]).filter((c,i,a)=>a.indexOf(c)===i&&!H('cats').includes(c));
+const subsOf0=c=>Object.keys(DEF.catalog[c]||{}).concat((S.subs||{})[c]||[]).filter((s,i,a)=>a.indexOf(s)===i&&!H('subs').includes(c+'|'+s));
+const itemsOf0=(c,s)=>(((DEF.catalog[c]||{})[s])||[]).concat((S.items||{})[c+'|'+s]||[]).filter((x,i,a)=>a.indexOf(x)===i&&!H('items').includes(c+'|'+s+'|'+x));
+function ensureCatalog(){let ch=false;
+  if(!Array.isArray(S.catalog)){S.catalog=catsL0().map(c=>({id:uid(),name:c,subs:(subsOf0(c).length?subsOf0(c):['']).map(s=>({id:uid(),name:s,items:itemsOf0(c,s).map(n=>({id:uid(),name:n,qty:1,desc:''}))}))}));ch=true}
+  if(!Array.isArray(S.todoList)){S.todoList=DEF.todos.concat(S.todoTpl||[]).filter((x,i,a)=>a.indexOf(x)===i&&!H('todos').includes(x));ch=true}
+  if(!Array.isArray(S.topList)){S.topList=DEF.top.concat(S.top||[]).filter((x,i,a)=>a.indexOf(x)===i&&!H('top').includes(x));ch=true}
+  return ch}
+const catObj=c=>(S.catalog||[]).find(x=>x.name===c);
+const subObj=(c,s)=>{const o=catObj(c);return o?o.subs.find(x=>x.name===s):null};
+const itemObj=(c,s,n)=>{const o=subObj(c,s);return o?o.items.find(x=>x.name===n):null};
+const catsL=()=>(S.catalog||[]).map(c=>c.name);
+const subsOf=c=>{const o=catObj(c);return o?o.subs.map(x=>x.name):[]};
+const itemsOf=(c,s)=>{const o=subObj(c,s);return o?o.items.map(x=>x.name):[]};
+const realSubs=c=>subsOf(c).filter(s=>s!=='');
+const todoL=()=>S.todoList||[];
+const topL=()=>S.topList||[];
+function catItem(c,s,n){const it=itemObj(c,s,n)||{};return newItem(c,s,n,{qty:it.qty,note:it.desc})}
+const allCountries=()=>Object.keys(GEO).concat(S.countries||[]).filter((x,i,a)=>a.indexOf(x)===i).sort((a,b)=>a.localeCompare(b,'de'));
+const citiesOf=c=>(GEO[c]||[]).concat((S.cities||{})[c]||[]).filter((x,i,a)=>a.indexOf(x)===i);
+
+/* ---------- Einsätze ---------- */
+const actM=()=>(S.missions||[]).filter(m=>!m.closed).sort((a,b)=>(a.from||'9').localeCompare(b.from||'9'));
+function curM(){let m=(S.missions||[]).find(x=>x.id===S.cur);if(!m){m=actM()[0]||(S.missions||[])[0]||null;if(m)S.cur=m.id}return m}
+const destTxt=m=>(m.dest||[]).map(d=>d.city?d.city+', '+d.country:d.country).join(' · ')||'Keine Destination';
+const allIt=m=>(m.items||[]).concat(m.pitems||[]);
+const need=m=>allIt(m).filter(i=>i.st!=='nb');
+const cnt=(m,k)=>allIt(m).filter(i=>i.st===k).length;
+const LK=()=>packFor==='mine'?'pitems':'items';
+const PL=m=>{if(!Array.isArray(m[LK()]))m[LK()]=[];return m[LK()]};
+const findIt=(m,id)=>allIt(m).find(x=>x.id===id);
+const myName=m=>((m&&m.shared&&m.shared.me)||S.name||(SES&&SES.user&&SES.user.email)||'Ich');
+function prog(m){const n=need(m).length,p=cnt(m,'gepackt');return {n,p,pct:n?Math.round(p*100/n):0}}
+function when(m){const t=today();if(!m.from)return '';if(m.from>t){const d=dayDiff(m.from,t);return d===1?'morgen Abreise':'noch '+d+' Tage bis Abreise'}
+  if(!m.to||m.to>=t){const d=dayDiff(t,m.from)+1;const all=m.to?dayDiff(m.to,m.from)+1:0;return 'läuft · Tag '+d+(all?' von '+all:'')}return 'beendet'}
+const TST=[{k:'offen',i:'⬜',t:'Offen'},{k:'teil',i:'⏳',t:'Teilweise'},{k:'erledigt',i:'✅',t:'Erledigt'}];
+const tst=x=>x.st||(x.done?'erledigt':'offen');
+function setTst(x,k){x.st=k;x.done=k==='erledigt';x.doneAt=k==='erledigt'?(x.doneAt||today()):'';}
+const openTodos=m=>(m.todos||[]).filter(x=>tst(x)!=='erledigt');
+const teilTodos=m=>(m.todos||[]).filter(x=>tst(x)==='teil');
+const overdue=m=>openTodos(m).filter(x=>x.due&&x.due<today());
+function newItem(cat,sub,name,o){o=o||{};return {id:uid(),cat,sub:sub||'',name,qty:o.qty||1,serial:o.serial||'',note:o.note||'',st:'offen'}}
+
+/* ---------- Online-Speicher (Supabase) ---------- */
+const SB_URL='https://nglnsybapnukpmqgwwxo.supabase.co';
+const SB_KEY='sb_publishable_g10YcvUwLLCIu_V5TKDpqQ_qF-5uYl7';
+const APP_ID='checkliste';
+const SITE=location.origin+location.pathname;
+let SES=LS.get('ck_session',null);
+async function sbFetch(path,opt,auth){opt=opt||{};if(auth===undefined)auth=true;
+  const h=Object.assign({'apikey':SB_KEY,'Content-Type':'application/json'},opt.headers||{});
+  if(auth&&SES&&SES.access_token)h.Authorization='Bearer '+SES.access_token;
+  let r;try{r=await fetch(SB_URL+path,Object.assign({},opt,{headers:h}))}
+  catch(e){await new Promise(z=>setTimeout(z,1200));try{r=await fetch(SB_URL+path,Object.assign({},opt,{headers:h}))}catch(e2){const x=new Error('network: '+(e2&&e2.message||e2));x.net=true;x.raw=String(e2&&e2.message||e2);throw x}}
+  const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}
+  if(!r.ok){const e=new Error((j&&(j.msg||j.message||j.error_description||j.error))||('Fehler '+r.status));e.status=r.status;throw e}
+  return j}
+function setSession(j){if(!j||!j.access_token){SES=null;LS.set('ck_session',null);return}
+  const u=j.user||(SES&&SES.user)||{};
+  SES={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:+j.expires_at||Math.floor(Date.now()/1000)+(+j.expires_in||3600),user:{id:u.id,email:u.email}};
+  LS.set('ck_session',SES)}
+async function ensureSession(){if(!SES)return false;
+  if(SES.expires_at-60>Date.now()/1000)return true;
+  try{setSession(await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:SES.refresh_token})},false));return true}
+  catch(e){if(e.status>=400&&e.status<500){setSession(null);renderProfile();showLogin('Bitte erneut anmelden.')}return false}}
+function deErr(e){const m=String(e&&e.message||e);
+  if(/invalid login credentials/i.test(m))return 'E-Mail oder Passwort falsch.';
+  if(/already (been )?registered|already exists/i.test(m))return 'Für diese E-Mail gibt es schon ein Konto. Bitte „Anmelden“ verwenden.';
+  if(/password.*(at least|characters)|weak/i.test(m))return 'Passwort zu kurz oder zu einfach (mindestens 8 Zeichen).';
+  if(/email not confirmed/i.test(m))return 'E-Mail-Adresse ist noch nicht bestätigt. Bitte den Link in der Bestätigungs-Mail öffnen.';
+  if(/rate limit|too many|security purposes/i.test(m))return 'Zu viele Versuche. Bitte in ein paar Minuten erneut probieren.';
+  if(/signups? not allowed|signup.*disabled/i.test(m))return 'Neue Registrierungen sind derzeit ausgeschaltet.';
+  if(/valid email|invalid.*email|unable to validate email/i.test(m))return 'Bitte eine gültige E-Mail-Adresse eingeben.';
+  if(/api key|apikey/i.test(m))return 'Verbindung zum Server abgelehnt (Schlüssel). Bitte dem Ersteller der App melden.';
+  if(e&&e.net||/failed to fetch|networkerror|load failed/i.test(m))return 'Keine Verbindung zum Server ('+SB_URL.replace('https://','')+'). Mögliche Ursachen: kein Internet, Supabase-Projekt pausiert, VPN/Werbeblocker. Technisch: '+(e&&e.raw||m);
+  return m}
+const store={cloud:false,timer:null,busy:false,again:false,
+  init(){return this.pull().then(()=>shSyncAll(true))},
+  async pull(){if(!SES){setStatus();return}
+    if(!await ensureSession()){setStatus();return}
+    if(LS.get('ck_dirty',false)){await this.push();return}
+    try{const rows=await sbFetch('/rest/v1/app_data?select=data&app=eq.'+APP_ID);this.cloud=true;
+      if(rows&&rows.length){if(!LS.get('ck_dirty',false)){S=Object.assign(blankS(),clone(rows[0].data||{}));LS.set('ck_data',S);applyTheme();renderProfile();refresh()}}
+      else await this.push()}
+    catch(e){this.cloud=false;if(e.status===401){setSession(null);renderProfile();showLogin('Sitzung abgelaufen. Bitte erneut anmelden.')}}
+    setStatus()},
+  save(noShare){LS.set('ck_data',S);if(!noShare)shSchedule();if(!SES){setStatus();return}
+    LS.set('ck_dirty',true);setStatus();clearTimeout(this.timer);this.timer=setTimeout(()=>this.push(),600)},
+  async push(){if(!SES)return;if(this.busy){this.again=true;return}this.busy=true;
+    try{if(!await ensureSession())throw new Error('offline');
+      await sbFetch('/rest/v1/app_data?on_conflict=user_id,app',{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:SES.user.id,app:APP_ID,data:S,updated_at:new Date().toISOString()})});
+      LS.set('ck_dirty',false);this.cloud=true}
+    catch(e){this.cloud=false;if(e.status===401){setSession(null);renderProfile();showLogin('Sitzung abgelaufen. Bitte erneut anmelden – deine Änderungen bleiben erhalten.')}}
+    this.busy=false;setStatus();if(this.again){this.again=false;this.push()}}
+};
+function save(){store.save()}
+window.addEventListener('online',()=>{if(SES)store.pull()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&SES)store.pull()});
+function setStatus(){const el=$('syncState');if(!el)return;
+  el.innerHTML=!SES?'Speicherung: <b>nur in diesem Browser</b> · für Online-Speicherung oben bei Name/Einheit anmelden'
+   :LS.get('ck_dirty',false)?(navigator.onLine?'Speicherung: wird online übertragen …':'Speicherung: <b>offline</b> · wird übertragen, sobald Internet da ist')
+   :'Speicherung: online in deinem Konto ('+esc(SES.user&&SES.user.email||'')+') · auf allen Geräten aktuell'}
+
+/* ---------- Anmeldung ---------- */
+let authMode='login';
+function setAErr(t,ok){const e=$('aErr');e.textContent=t||'';e.hidden=!t;e.classList.toggle('ok',!!ok)}
+function aBusy(b){['aLogin','aSignup','aForgot','aLocal'].forEach(id=>{$(id).disabled=b})}
+function showLogin(msg){authMode='login';$('auth').hidden=false;
+  $('authTitle').textContent='ANMELDUNG';$('authInfo').hidden=false;$('aMailWrap').hidden=false;$('aPwWrap').hidden=false;
+  ['aSignup','aForgot','aLocal','aLocalInfo'].forEach(id=>{$(id).hidden=false});$('aLogin').textContent='Anmelden';
+  $('aPw').setAttribute('autocomplete','current-password');setAErr(msg||'');setTimeout(()=>{try{$('aMail').focus()}catch(e){}},50)}
+function showReset(){authMode='reset';$('auth').hidden=false;$('authTitle').textContent='NEUES PASSWORT';$('authInfo').hidden=true;
+  $('aMailWrap').hidden=true;$('aPwWrap').hidden=false;['aSignup','aForgot','aLocal','aLocalInfo'].forEach(id=>{$(id).hidden=true});
+  $('aLogin').textContent='Passwort speichern';$('aPw').value='';$('aPw').setAttribute('autocomplete','new-password');setAErr('');setTimeout(()=>{try{$('aPw').focus()}catch(e){}},50)}
+function hideLogin(){$('auth').hidden=true}
+function mergeInto(c,l){Object.keys(l||{}).forEach(k=>{const lv=l[k],cv=c[k];
+  if(cv===undefined||cv===null||cv===''){c[k]=clone(lv);return}
+  if(Array.isArray(cv)&&Array.isArray(lv)){lv.forEach(v=>{if(v&&typeof v==='object'&&v.id){if(!cv.some(x=>x&&x.id===v.id))cv.push(clone(v))}else{const j=JSON.stringify(v);if(!cv.some(x=>JSON.stringify(x)===j))cv.push(clone(v))}});return}
+  if(cv&&lv&&typeof cv==='object'&&typeof lv==='object'&&!Array.isArray(cv)&&!Array.isArray(lv))mergeInto(cv,lv)})}
+function mergeAll(dst,src){const L=clone(src);const cat=L.catalog,tl=L.todoList,tp=L.topList;delete L.catalog;delete L.todoList;delete L.topList;mergeInto(dst,L);
+  if(Array.isArray(cat)){if(!Array.isArray(dst.catalog))dst.catalog=cat;else cat.forEach(c=>{let dc=dst.catalog.find(x=>x.name===c.name);if(!dc){dst.catalog.push(c);return}
+    (c.subs||[]).forEach(sb=>{let ds=dc.subs.find(x=>x.name===sb.name);if(!ds){dc.subs.push(sb);return}(sb.items||[]).forEach(it=>{if(!ds.items.some(x=>x.name===it.name))ds.items.push(it)})})})}
+  [['todoList',tl],['topList',tp]].forEach(([k,a])=>{if(Array.isArray(a)){if(!Array.isArray(dst[k]))dst[k]=a;else a.forEach(v=>{if(!dst[k].includes(v))dst[k].push(v)})}})}
+async function afterLogin(){hideLogin();LS.set('ck_localOnly',false);toast('Angemeldet');
+  try{const rows=await sbFetch('/rest/v1/app_data?select=data&app=eq.'+APP_ID);
+    if(rows&&rows.length){const c=Object.assign(blankS(),clone(rows[0].data||{}));const had=(S.missions||[]).length||(S.templates||[]).length;
+      if(had){mergeAll(c,S)}S=c;LS.set('ck_data',S);if(had)store.save();else LS.set('ck_dirty',false);store.cloud=true}
+    else store.save()}
+  catch(e){LS.set('ck_dirty',true)}
+  applyTheme();renderProfile();render();setStatus()}
+async function logout(){
+  if(LS.get('ck_dirty',false)&&!window.confirm('Einige Änderungen sind noch nicht online gespeichert und gehen beim Abmelden verloren. Trotzdem abmelden?'))return;
+  try{if(SES)await sbFetch('/auth/v1/logout',{method:'POST'})}catch(e){}
+  setSession(null);LS.set('ck_data',null);LS.set('ck_dirty',false);LS.set('ck_localOnly',false);
+  S=freshS();mForm=null;store.cloud=false;openProfile(false);applyTheme();renderProfile();if(location.hash!=='#einsaetze')location.hash='#einsaetze';else render();showLogin()}
+$('aLogin').addEventListener('click',async()=>{const mail=$('aMail').value.trim(),pw=$('aPw').value;
+  if(authMode==='reset'){if(pw.length<8)return setAErr('Bitte mindestens 8 Zeichen eingeben.');aBusy(true);
+    try{await ensureSession();await sbFetch('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:pw})});$('aPw').value='';toast('Neues Passwort gespeichert');await afterLogin()}catch(e){setAErr(deErr(e))}
+    aBusy(false);return}
+  if(!mail||!pw)return setAErr('Bitte E-Mail und Passwort eingeben.');aBusy(true);
+  try{setSession(await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:mail,password:pw})},false));$('aPw').value='';await afterLogin()}
+  catch(e){setAErr(deErr(e))}aBusy(false)});
+$('aSignup').addEventListener('click',async()=>{const mail=$('aMail').value.trim(),pw=$('aPw').value;
+  if(!mail)return setAErr('Bitte E-Mail eingeben.');if(pw.length<8)return setAErr('Bitte ein Passwort mit mindestens 8 Zeichen wählen.');aBusy(true);
+  try{const j=await sbFetch('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:mail,password:pw})},false);
+    if(j&&j.access_token){setSession(j);$('aPw').value='';toast('Konto angelegt');await afterLogin()}
+    else if(j&&Array.isArray(j.identities)&&!j.identities.length)setAErr('Für diese E-Mail gibt es schon ein Konto. Bitte „Anmelden“ verwenden.');
+    else setAErr('Konto angelegt. Bitte den Bestätigungslink in der E-Mail öffnen und danach hier anmelden.',true)}
+  catch(e){setAErr(deErr(e))}aBusy(false)});
+$('aForgot').addEventListener('click',async()=>{const mail=$('aMail').value.trim();if(!mail)return setAErr('Bitte zuerst deine E-Mail eingeben.');aBusy(true);
+  try{await sbFetch('/auth/v1/recover?redirect_to='+encodeURIComponent(SITE),{method:'POST',body:JSON.stringify({email:mail})},false);
+    setAErr('Falls ein Konto besteht, kommt gleich eine E-Mail mit einem Link. Öffne den Link im selben Browser und vergib dort ein neues Passwort.',true)}
+  catch(e){setAErr(deErr(e))}aBusy(false)});
+$('aLocal').addEventListener('click',()=>{LS.set('ck_localOnly',true);hideLogin();setStatus();render()});
+$('aPw').addEventListener('keydown',e=>{if(e.key==='Enter')$('aLogin').click()});
+$('aMail').addEventListener('keydown',e=>{if(e.key==='Enter')$('aPw').focus()});
+async function handleAuthHash(){const h=location.hash||'';if(!/access_token=|error=|error_code=/.test(h))return;
+  const p=new URLSearchParams(h.slice(1));try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  if(p.get('error')||p.get('error_code')){showLogin('Der Link ist ungültig oder abgelaufen. Bitte „Passwort vergessen“ erneut verwenden.');return 'shown'}
+  SES=null;setSession({access_token:p.get('access_token'),refresh_token:p.get('refresh_token'),expires_at:p.get('expires_at'),expires_in:p.get('expires_in')});
+  try{const u=await sbFetch('/auth/v1/user');SES.user={id:u.id,email:u.email};LS.set('ck_session',SES)}catch(e){}
+  if(p.get('type')==='recovery'){showReset();return 'shown'}
+  await afterLogin();return 'shown'}
+
+/* ---------- Tag / Nacht ---------- */
+function isNightNow(){const h=new Date().getHours(),a=+S.nightFrom,b=+S.dayFrom;return a>b?(h>=a||h<b):(h>=a&&h<b)}
+function applyTheme(){const night=themeMode==='auto'?isNightNow():themeMode==='nacht';document.body.classList.toggle('night',night);
+  $('icoSun').hidden=night;$('icoMoon').hidden=!night;$('modeShort').textContent=themeMode==='auto'?'AUTO':'MAN.';
+  $('modeLabel').textContent=(night?'NACHTMODUS':'TAGMODUS')+(themeMode==='auto'?' · AUTO '+pad(S.nightFrom)+':00–'+pad(S.dayFrom)+':00':' · MANUELL')}
+$('modeBtn').addEventListener('click',()=>{themeMode={auto:'tag',tag:'nacht',nacht:'auto'}[themeMode]||'auto';LS.set('ck_theme',themeMode);applyTheme()});
+setInterval(applyTheme,60000);
+
+/* ---------- Profil ---------- */
+function renderProfile(){const t=[S.name,S.unit].filter(Boolean).join(' · ');$('profBtn').textContent=(t||'Name und Einheit eintragen')+' ✎';$('appTitle').textContent=(S.title||'Einsatz-Checkliste').toUpperCase();$('authApp').textContent=(S.title||'Einsatz-Checkliste').toUpperCase();
+  const ac=$('acct');if(ac)ac.innerHTML=SES?'Angemeldet als <b>'+esc(SES.user&&SES.user.email||'')+'</b> · Daten werden online gespeichert.<br><button class="btn" type="button" data-g="logout" style="margin-top:8px">Abmelden</button>':'Nicht angemeldet · Daten nur in diesem Browser.<br><button class="btn" type="button" data-g="login" style="margin-top:8px">Anmelden / Registrieren</button>'}
+function openProfile(o){$('profPanel').hidden=!o;$('profBtn').setAttribute('aria-expanded',o?'true':'false');if(o){$('pName').value=S.name||'';$('pUnit').value=S.unit||'';$('pTitle').value=S.title||'';$('pName').focus()}}
+$('profBtn').addEventListener('click',()=>openProfile($('profPanel').hidden));
+$('pCancel').addEventListener('click',()=>openProfile(false));
+$('pSave').addEventListener('click',()=>{S.name=$('pName').value.trim();S.unit=$('pUnit').value.trim();S.title=$('pTitle').value.trim()||'Einsatz-Checkliste';save();renderProfile();openProfile(false);toast('Gespeichert')});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-g]');if(!t)return;
+  if(t.dataset.g==='logout')logout();else if(t.dataset.g==='login'){openProfile(false);showLogin()}});
+
+/* ---------- Bausteine ---------- */
+function chipsHTML(key,list,act,o){o=o||{};const rm=rmMode.key===key,ed=edMode.key===key;let h='<div class="row">';
+  list.forEach(x=>{if(rm){const sl=rmMode.sel.includes(x.v);h+=`<button class="chip rmc${sl?' rmon':''}" type="button" data-a="rmsel" data-v="${esc(x.v)}" aria-pressed="${sl}">${esc(x.l)}</button>`}
+    else if(ed){const sl=edMode.v===x.v;h+=`<button class="chip edc${sl?' on':''}" type="button" data-a="edpick" data-v="${esc(x.v)}" aria-pressed="${sl}">✎ ${esc(x.n||x.l)}</button>`}
+    else h+=`<button class="chip${x.on?' on':''}${x.cls?' '+x.cls:''}" type="button" data-a="${act}" data-v="${esc(x.v)}" aria-pressed="${!!x.on}">${esc(x.l)}</button>`});
+  if(rm){h+=`</div><p class="status">Zum Entfernen antippen, dann bestätigen.</p><div class="row" style="margin-top:8px"><button class="btn danger" type="button" data-a="rmgo" ${rmMode.sel.length?'':'disabled'}>${rmMode.sel.length} entfernen</button><button class="btn" type="button" data-a="rmno">Abbrechen</button></div>`;return h}
+  if(ed){h+='</div>';
+    if(edMode.v!==null&&list.some(x=>x.v===edMode.v)){const it=key==='item'?itemObj(addCat,addSub,edMode.v):null;
+      h+=`<div class="edbox"><label class="lbl" for="edName">Bezeichnung</label><input class="field" id="edName" maxlength="60" value="${esc(edMode.v)}" autocomplete="off">
+        ${it?`<div class="grid2" style="margin-top:10px"><div><label class="lbl" for="edQty">Anzahl (Standard)</label><input class="field" type="number" min="1" max="999" id="edQty" value="${esc(it.qty||1)}"></div><div></div></div>
+        <label class="lbl" for="edDesc" style="margin-top:10px">Beschreibung</label><input class="field" id="edDesc" maxlength="200" value="${esc(it.desc||'')}" placeholder="z. B. Modell, Größe, Hinweis">`:''}
+        <p class="err" id="edErr" hidden></p><div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="edsave">Speichern</button><button class="btn" type="button" data-a="edpick" data-v="${esc(edMode.v)}">Abbrechen</button></div>
+        <p class="status">Änderungen gelten auch für alle Einsätze und Vorlagen, in denen dieser Eintrag vorkommt.</p></div>`}
+    else h+=`<p class="status">Eintrag zum Bearbeiten antippen.</p>`;
+    return h+`<div class="row" style="margin-top:8px"><button class="btn" type="button" data-a="edend">Bearbeiten beenden</button></div>`}
+  if(o.add)h+=`<button class="chip add" type="button" data-a="addopen" data-k="${key}">+ ${esc(o.add)}</button>`;
+  if(o.add&&list.length)h+=`<button class="chip add" type="button" data-a="edstart" data-k="${key}">✎ Bearbeiten</button>`;
+  if(o.add&&list.length&&o.rm!==false)h+=`<button class="chip add" type="button" style="color:var(--bad)" data-a="rmstart" data-k="${key}">− Entfernen</button>`;
+  h+='</div>';
+  if(adderOpen===key){h+=key==='item'
+    ?`<div class="edbox"><label class="lbl" for="addIn">Bezeichnung</label><input class="field" id="addIn" maxlength="60" placeholder="${esc(o.ph||'')}" autocomplete="off">
+      <div class="grid2" style="margin-top:10px"><div><label class="lbl" for="addQty">Anzahl</label><input class="field" type="number" min="1" max="999" id="addQty" value="1"></div><div></div></div>
+      <label class="lbl" for="addDesc" style="margin-top:10px">Beschreibung (optional)</label><input class="field" id="addDesc" maxlength="200" placeholder="z. B. Modell, Größe, Hinweis">
+      <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="addok" data-k="${key}">Anlegen</button><button class="btn" type="button" data-a="addopen" data-k="${key}">Abbrechen</button></div></div>`
+    :`<div class="adder"><input class="field" id="addIn" maxlength="60" placeholder="${esc(o.ph||'')}" autocomplete="off"><button class="btn solid" type="button" data-a="addok" data-k="${key}">OK</button></div>`}
+  return h}
+function mSel(){const ms=actM();const m=curM();if(!m)return '';const TB=teamHTML(m);
+  return `<div class="sec" style="padding-bottom:10px"><span class="lbl">Einsatz</span>${ms.length>1||m.closed?`<div class="row">${ms.concat(m.closed?[m]:[]).map(x=>`<button class="chip${x.id===m.id?' on':''}" type="button" data-a="pickm" data-v="${x.id}" aria-pressed="${x.id===m.id}">${esc(x.name)}</button>`).join('')}</div>`:''}
+    <p style="margin:${ms.length>1?'10px':'0'} 0 0;color:var(--ftx);font-size:17px;letter-spacing:.04em">${esc(m.name)}${m.closed?' <span class="pers">ABGESCHLOSSEN</span>':''}</p>
+    <p class="status" style="margin-top:4px">${esc(destTxt(m))}${m.from?' · '+esc(fmtD(m.from))+(m.to?' – '+esc(fmtD(m.to)):''):''}${when(m)?' · '+esc(when(m)):''}</p>${TB}</div>`}
+function progBar(m){const p=prog(m);return `<div class="bar"><div class="t"><span>Eingepackt</span><span>${p.p} / ${p.n} · ${p.pct} %</span></div><div class="track"><div class="fill" style="width:${p.pct}%"></div></div></div>`}
+function noMission(){return `<div class="empty"><p>Noch kein Einsatz angelegt.</p><p>Lege einen Einsatz mit Destination und Zeitraum an. Danach kannst du Packliste und To-dos führen.</p><button class="btn solid" type="button" data-a="newm">Ersten Einsatz anlegen</button></div>`}
+
+/* ---------- EINSÄTZE ---------- */
+function viewEinsaetze(){if(mForm)return viewForm();
+  const act=actM(),cl=(S.missions||[]).filter(m=>m.closed);
+  let h=`<div class="sec"><button class="btn solid big" type="button" data-a="newm">+ Neuer Einsatz</button>
+    <div class="row" style="margin-top:10px"><button class="btn" type="button" data-a="jointog" aria-expanded="${joinOpen}">👥 Einsatz beitreten (Code)</button></div>
+    ${joinOpen?`<div class="edbox"><p style="margin:0 0 10px">Code vom Einsatzleiter eingeben. Danach siehst du die gemeinsame Packliste und die To-dos.</p><label class="lbl" for="jCode">Code</label><input class="field" id="jCode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="z. B. K7M4QX" style="text-transform:uppercase;letter-spacing:.2em">
+      <label class="lbl" for="jName" style="margin-top:10px">Dein Name im Team</label><input class="field" id="jName" maxlength="40" value="${esc(S.name||'')}">
+      <p class="err" id="jErr" hidden></p><div class="row" style="margin-top:10px"><button class="btn solid" type="button" id="jGo" data-a="shjoin">Beitreten</button><button class="btn" type="button" data-a="jointog">Abbrechen</button></div>
+      ${SES?'':'<p class="status">Zum Beitreten musst du angemeldet sein.</p>'}</div>`:''}</div>`;
+  if(!act.length&&!cl.length)h+=`<div class="empty"><p>Noch kein Einsatz angelegt.</p><p>Ein Einsatz hat Destinationen, einen Zeitraum, eine Packliste mit Status und eine To-do-Liste. Vorlagen sparen dir beim nächsten Mal die Arbeit.</p></div>`;
+  const card=m=>{const p=prog(m),ot=openTodos(m).length,od=overdue(m).length,b=cnt(m,'besorgen');
+    return `<div class="wcard${m.id===S.cur?' curcard':''}"><h3><span>${esc(m.name)}${m.shared?'<span class="pers">TEAM</span>':''}</span><span style="color:var(--ac);white-space:nowrap">${p.pct} %</span></h3>
+      <p>${esc(destTxt(m))}</p><p>${m.from?esc(fmtD(m.from))+(m.to?' – '+esc(fmtD(m.to)):''):'Kein Zeitraum'}${when(m)?' · <span style="color:var(--ftx)">'+esc(when(m))+'</span>':''}</p>
+      <div style="margin-top:10px">${progBar(m)}</div>
+      <p>${b?'<span style="color:var(--bad)">🛒 '+b+' zu besorgen</span> · ':''}📦 ${cnt(m,'besorgt')} besorgt · ⬜ ${cnt(m,'offen')} offen · To-dos: ${ot} offen${teilTodos(m).length?' (davon '+teilTodos(m).length+' teilweise)':''}${od?' · <span style="color:var(--bad)">'+od+' überfällig</span>':''}</p>
+      ${(m.trips||[]).length?`<p>🚗 ${m.trips.map(t=>{const bs=borders(t);return esc(t.name)+': '+bs.filter(b=>b.x.at).length+'/'+bs.length+' Grenzen'}).join(' · ')}</p>`:''}
+      <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="openm" data-v="${m.id}">Packliste öffnen</button><button class="btn" type="button" data-a="editm" data-v="${m.id}">Bearbeiten</button></div></div>`};
+  if(act.length)h+=`<div class="sec"><span class="lbl">Aktive Einsätze (${act.length})</span>${act.map(card).join('')}</div>`;
+  if(cl.length)h+=`<div class="sec"><button class="btn" type="button" data-a="togclosed">${showClosed?'▾':'▸'} Abgeschlossene Einsätze (${cl.length})</button>${showClosed?'<div style="margin-top:10px">'+cl.sort((a,b)=>(b.from||'').localeCompare(a.from||'')).map(card).join('')+'</div>':''}</div>`;
+  const tp=S.templates||[];
+  h+=`<div class="sec"><span class="lbl">Vorlagen (${tp.length})</span>${tp.length?tp.map(t=>tplEdit===t.id?`<div class="adder"><input class="field" id="tplEd" maxlength="60" value="${esc(t.name)}"><button class="btn solid" type="button" data-a="tplsave" data-v="${t.id}">OK</button></div>`:`<div class="custom"><span>${esc(t.name)} · ${t.items.length} Gegenstände · ${(t.todos||[]).length} To-dos</span><span style="display:flex"><button class="x" type="button" data-a="tplren" data-v="${t.id}" aria-label="Vorlage ${esc(t.name)} umbenennen">✎</button><button class="x" type="button" data-a="deltpl" data-v="${t.id}" aria-label="Vorlage ${esc(t.name)} löschen">×</button></span></div>`).join(''):'<p class="status" style="margin:0">Noch keine Vorlage. Einen Einsatz öffnen, „Bearbeiten“ und „Als Vorlage speichern“ wählen.</p>'}</div>
+  <div class="sec"><span class="lbl">Nachtmodus (automatisch)</span><div class="grid2">
+    <div><label class="lbl" for="sN">Nacht ab</label><select class="field" id="sN">${Array.from({length:24},(_,i)=>`<option value="${i}"${+S.nightFrom===i?' selected':''}>${pad(i)}:00 Uhr</option>`).join('')}</select></div>
+    <div><label class="lbl" for="sD">Tag ab</label><select class="field" id="sD">${Array.from({length:24},(_,i)=>`<option value="${i}"${+S.dayFrom===i?' selected':''}>${pad(i)}:00 Uhr</option>`).join('')}</select></div></div></div>
+  <div class="sec"><span class="lbl">Konto und Speicherung</span>${SES?`<p style="margin:0">Angemeldet als <b>${esc(SES.user&&SES.user.email||'')}</b></p><div class="row" style="margin-top:10px"><button class="btn" type="button" data-g="logout">Abmelden</button></div>`:`<p style="margin:0"><b>Nicht angemeldet</b> · Daten nur in diesem Browser.</p><div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-g="login">Anmelden / Registrieren</button></div>`}
+    <div class="row" style="margin-top:12px"><button class="btn" type="button" data-a="expjson">Sicherung speichern</button><button class="btn" type="button" data-a="impjson">Sicherung einlesen</button></div>
+    <input type="file" id="impFile" accept=".json,application/json" hidden><p class="err" id="expErr" hidden></p><p class="status" id="syncState"></p></div>`;
+  $('view').innerHTML=h;
+  $('sN').addEventListener('change',e=>{S.nightFrom=+e.target.value;save();applyTheme()});
+  $('sD').addEventListener('change',e=>{S.dayFrom=+e.target.value;save();applyTheme()});
+  $('impFile').addEventListener('change',importBackup);setStatus()}
+
+function countryOpts(sel){const top=topL();const o=c=>`<option value="${esc(c)}"${c===sel?' selected':''}>${esc(c)}</option>`;
+  return `<option value="">– Land wählen –</option><optgroup label="★ Häufige Ziele">${top.map(o).join('')}</optgroup><optgroup label="Alle Länder">${allCountries().filter(c=>!top.includes(c)).map(o).join('')}</optgroup><option value="__new"${sel==='__new'?' selected':''}>+ Eigenes Land eintragen …</option>`}
+function cityOpts(c,sel){if(!c||c==='__new')return `<option value="">– Stadt (optional) –</option><option value="__new">+ Eigene Stadt eintragen …</option>`;
+  return `<option value="">– Stadt (optional) –</option>${citiesOf(c).map(x=>`<option value="${esc(x)}"${x===sel?' selected':''}>${esc(x)}</option>`).join('')}<option value="__new">+ Eigene Stadt eintragen …</option>`}
+function viewForm(){const f=mForm,isNew=!f.id;const others=(S.missions||[]).filter(m=>m.id!==f.id);
+  const isTop=f.c&&topL().includes(f.c);
+  $('view').innerHTML=`<div class="sec"><span class="lbl">${isNew?'Neuer Einsatz':'Einsatz bearbeiten'}</span>
+    <label class="lbl" for="fName">Bezeichnung</label><input class="field" id="fName" maxlength="80" value="${esc(f.name)}" placeholder="z. B. Einsatz Kiew Frühjahr">
+    <p class="err" id="fErr" hidden></p></div>
+  <div class="sec"><span class="lbl">Destinationen</span>
+    ${f.dest.length?`<div class="row" style="margin-bottom:10px">${f.dest.map((d,i)=>`<button class="chip on" type="button" data-a="drm" data-v="${i}" aria-label="${esc((d.city?d.city+', ':'')+d.country)} entfernen">${esc(d.city?d.city+', '+d.country:d.country)} ×</button>`).join('')}</div>`:'<p class="status" style="margin:0 0 10px">Noch keine Destination. Land und optional Stadt wählen und hinzufügen – auch mehrere.</p>'}
+    <div class="grid2"><div><label class="lbl" for="fC">Land</label><select class="field" id="fC">${countryOpts(f.c)}</select></div>
+      <div><label class="lbl" for="fCity">Stadt</label><select class="field" id="fCity">${cityOpts(f.c,f.city)}</select></div></div>
+    <div id="fNewCWrap" ${f.c==='__new'?'':'hidden'} style="margin-top:10px"><label class="lbl" for="fNewC">Eigenes Land</label><input class="field" id="fNewC" maxlength="60" value="${esc(f.newC||'')}"></div>
+    <div id="fNewCityWrap" ${f.city==='__new'?'':'hidden'} style="margin-top:10px"><label class="lbl" for="fNewCity">Eigene Stadt</label><input class="field" id="fNewCity" maxlength="60" value="${esc(f.newCity||'')}"></div>
+    <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="dadd">+ Destination hinzufügen</button>${f.c&&f.c!=='__new'?`<button class="btn" type="button" data-a="dtop">${isTop?'★ Aus häufigen Zielen entfernen':'☆ Zu häufigen Zielen'}</button>`:''}</div></div>
+  <div class="sec"><span class="lbl">Beamte im Einsatz</span>
+    ${f.team.length?`<div class="row" style="margin-bottom:10px">${f.team.map((t,i)=>`<button class="chip on" type="button" data-a="tmrm" data-v="${i}" aria-label="${esc(t.name)} entfernen">${esc(t.name)} ×</button>`).join('')}</div>`:'<p class="status" style="margin:0 0 10px">Noch keine Beamten eingetragen.</p>'}
+    <div class="adder" style="margin-top:0"><input class="field" id="fTeam" maxlength="40" placeholder="Name, z. B. J. Muster" autocomplete="off"><button class="btn solid" type="button" data-a="tmadd">Hinzufügen</button></div>
+    <p class="status">Namen frei eintragen. Bei Aufgaben kannst du einen Beamten als zuständig wählen.</p></div>
+  <div class="sec"><span class="lbl">Zeitraum</span><div class="grid2">
+    <div><label class="lbl" for="fFrom">Von</label><input class="field" type="date" id="fFrom" value="${esc(f.from)}"></div>
+    <div><label class="lbl" for="fTo">Bis</label><input class="field" type="date" id="fTo" value="${esc(f.to)}"></div></div>
+    <label class="lbl" for="fNote" style="margin-top:12px">Notizen</label><textarea class="field" id="fNote" maxlength="2000" placeholder="z. B. Auftrag, Kontaktpersonen, Unterkunft">${esc(f.note)}</textarea></div>
+  ${isNew?`<div class="sec"><span class="lbl">Packliste starten mit</span><select class="field" id="fStart">
+      <option value="leer"${f.start==='leer'?' selected':''}>Leerer Liste (selbst zusammenstellen)</option>
+      <option value="katalog"${f.start==='katalog'?' selected':''}>Allen Gegenständen aus dem Katalog</option>
+      ${(S.templates||[]).length?`<optgroup label="Vorlagen">${S.templates.map(t=>`<option value="tpl:${t.id}"${f.start==='tpl:'+t.id?' selected':''}>Vorlage: ${esc(t.name)}</option>`).join('')}</optgroup>`:''}
+      ${others.length?`<optgroup label="Liste übernehmen von">${others.map(m=>`<option value="m:${m.id}"${f.start==='m:'+m.id?' selected':''}>${esc(m.name)}</option>`).join('')}</optgroup>`:''}</select>
+      <label style="display:flex;align-items:center;gap:8px;min-height:44px;margin-top:8px;cursor:pointer"><input type="checkbox" id="fTodos" ${f.todos?'checked':''} style="width:22px;height:22px;accent-color:var(--ac)"> Standard-To-dos übernehmen</label>
+      <p class="status">Bei Vorlage oder übernommener Liste stehen alle Gegenstände wieder auf „Offen“.</p></div>`:''}
+  <div class="sec"><div class="row"><button class="btn solid" type="button" data-a="fsave">${isNew?'Einsatz anlegen':'Speichern'}</button><button class="btn" type="button" data-a="fcancel">Abbrechen</button></div></div>
+  ${isNew?'':shareSec(f)}
+  ${isNew?'':`<div class="sec"><span class="lbl">Weitere Aktionen</span>
+    <div class="adder" style="margin-top:0"><input class="field" id="fTpl" maxlength="60" placeholder="Name der Vorlage" value="${esc(f.name)}"><button class="btn" type="button" data-a="fastpl">Als Vorlage speichern</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn" type="button" data-a="fclose">${f.closed?'Wieder aktivieren':'Einsatz abschließen'}</button><button class="btn danger" type="button" data-a="fdel">Einsatz löschen …</button></div>
+    ${confirmDel?`<p style="color:var(--warn);margin:12px 0 8px">Einsatz „${esc(f.name)}“ mit Packliste und To-dos endgültig löschen?</p><div class="row"><button class="btn danger" type="button" data-a="fdelgo">Endgültig löschen</button><button class="btn" type="button" data-a="fdelno">Abbrechen</button></div>`:''}</div>`}`;
+  $('fC').addEventListener('change',e=>{readForm();f.c=e.target.value;f.city='';render()});
+  $('fCity').addEventListener('change',e=>{readForm();f.city=e.target.value;$('fNewCityWrap').hidden=f.city!=='__new';if(f.city==='__new')$('fNewCity').focus()});
+  if(f.c==='__new'&&!f.newC)setTimeout(()=>{try{$('fNewC').focus()}catch(e){}},30)}
+function shareSec(f){const m=S.missions.find(x=>x.id===f.id);if(!m)return '';
+  if(!m.shared)return `<div class="sec"><span class="lbl">Gemeinsam bearbeiten</span><p style="margin:0 0 10px">Gib den Einsatz für dein Team frei. Jeder Beamte meldet sich mit seinem eigenen Konto an und tritt mit dem Code bei. Die gemeinsame Packliste und die To-dos bearbeiten alle zusammen, die persönliche Liste sieht jeder nur für sich.</p>
+    ${SES?`<button class="btn solid" type="button" data-a="shshare">Einsatz für Team freigeben</button>`:`<button class="btn" type="button" data-g="login">Zum Teilen anmelden</button>`}<p class="status">Vorher Änderungen oben speichern.</p></div>`;
+  return `<div class="sec"><span class="lbl">Gemeinsam bearbeiten</span>${teamHTML(m)}
+    <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="shinv">Einladung kopieren</button><button class="btn" type="button" data-a="shsync">Jetzt abgleichen</button><button class="btn danger" type="button" data-a="shend">${m.shared.owner?'Freigabe beenden …':'Einsatz verlassen …'}</button></div>
+    ${shConfirm?`<p style="color:var(--warn);margin:12px 0 8px">${m.shared.owner?'Freigabe beenden? Die anderen Beamten verlieren den Zugriff. Dein Einsatz bleibt bei dir erhalten.':'Einsatz verlassen? Er wird von deinem Gerät entfernt, deine persönliche Liste dazu auch.'}</p><div class="row"><button class="btn danger" type="button" data-a="shendgo">Ja</button><button class="btn" type="button" data-a="shendno">Abbrechen</button></div>`:''}
+    <textarea class="field" id="msgBox" hidden readonly style="margin-top:10px"></textarea></div>`}
+function readForm(){const f=mForm;if(!f||!$('fName'))return;f.name=$('fName').value;f.from=$('fFrom').value;f.to=$('fTo').value;f.note=$('fNote').value;
+  if($('fC'))f.c=$('fC').value;if($('fCity'))f.city=$('fCity').value;if($('fNewC'))f.newC=$('fNewC').value;if($('fNewCity'))f.newCity=$('fNewCity').value;
+  if($('fStart'))f.start=$('fStart').value;if($('fTodos'))f.todos=$('fTodos').checked}
+function formFrom(m){return m?{id:m.id,team:clone(m.team||[]),name:m.name,dest:clone(m.dest||[]),from:m.from||'',to:m.to||'',note:m.note||'',closed:!!m.closed,c:'',city:''}
+  :{id:null,team:[],name:'',dest:[],from:'',to:'',note:'',c:'',city:'',start:(S.templates||[]).length?'tpl:'+S.templates[0].id:'leer',todos:true}}
+function addDest(){const f=mForm;let c=f.c==='__new'?(f.newC||'').trim():f.c;let city=f.city==='__new'?(f.newCity||'').trim():f.city;
+  if(!c){toast('Bitte ein Land wählen');return}
+  if(f.c==='__new'&&!GEO[c]&&!(S.countries||[]).includes(c)){S.countries=(S.countries||[]).concat([c])}
+  if(f.city==='__new'&&city&&!citiesOf(c).includes(city)){S.cities=S.cities||{};(S.cities[c]=S.cities[c]||[]).push(city)}
+  if(f.dest.some(d=>d.country===c&&d.city===(city||''))){toast('Diese Destination ist schon eingetragen');return}
+  f.dest.push({country:c,city:city||''});f.c=c;f.city='';f.newC='';f.newCity='';save();render()}
+function saveForm(){const f=mForm;readForm();
+  if((f.c&&f.c!=='__new'||f.c==='__new'&&(f.newC||'').trim())&&!f.dest.some(d=>d.country===(f.c==='__new'?f.newC.trim():f.c))){addDestSilent()}
+  if(!f.name.trim())f.name=f.dest.length?'Einsatz '+(f.dest[0].city||f.dest[0].country):'';
+  if(!f.name.trim()){const e=$('fErr');e.textContent='Bitte eine Bezeichnung oder Destination eingeben.';e.hidden=false;$('fName').focus();return}
+  if(f.from&&f.to&&f.to<f.from){const e=$('fErr');e.textContent='Das Bis-Datum liegt vor dem Von-Datum.';e.hidden=false;return}
+  if(f.id){const m=S.missions.find(x=>x.id===f.id);Object.assign(m,{name:f.name.trim(),dest:f.dest,from:f.from,to:f.to,note:f.note,team:f.team});toast('Gespeichert')}
+  else{const m={id:uid(),name:f.name.trim(),dest:f.dest,from:f.from,to:f.to,note:f.note,created:today(),closed:false,items:[],todos:[],pitems:[],team:f.team};
+    if(f.start==='katalog')catsL().forEach(c=>subsOf(c).forEach(s=>itemsOf(c,s).forEach(n=>m.items.push(catItem(c,s,n)))));
+    else if(f.start.startsWith('tpl:')){const t=(S.templates||[]).find(x=>'tpl:'+x.id===f.start);if(t){t.items.forEach(i=>m.items.push(newItem(i.cat,i.sub,i.name,{qty:i.qty,note:i.note})));(t.todos||[]).forEach(x=>m.todos.push({id:uid(),text:x,due:'',done:false}))}}
+    else if(f.start.startsWith('m:')){const o=S.missions.find(x=>'m:'+x.id===f.start);if(o){o.items.forEach(i=>m.items.push(newItem(i.cat,i.sub,i.name,{qty:i.qty,serial:i.serial,note:i.note})));o.todos.forEach(x=>m.todos.push({id:uid(),text:x.text,due:'',note:x.note||'',st:'offen',done:false}))}}
+    if(f.todos)todoL().forEach(x=>{if(!m.todos.some(y=>y.text===x))m.todos.push({id:uid(),text:x,due:'',done:false})});
+    S.missions=(S.missions||[]).concat([m]);S.cur=m.id;toast('Einsatz angelegt');mForm=null;save();location.hash='packliste';return}
+  mForm=null;save();render()}
+function addDestSilent(){const f=mForm;const c=f.c==='__new'?f.newC.trim():f.c;const city=f.city==='__new'?(f.newCity||'').trim():f.city;
+  if(f.c==='__new'&&!GEO[c]&&!(S.countries||[]).includes(c))S.countries=(S.countries||[]).concat([c]);
+  if(f.city==='__new'&&city&&!citiesOf(c).includes(city)){S.cities=S.cities||{};(S.cities[c]=S.cities[c]||[]).push(city)}
+  f.dest.push({country:c,city:city||''})}
+
+
+/* ---------- Gemeinsame Einsätze (Team) ---------- */
+const SH_KINDS=['items','todos','trips','team'];
+const shMeta=m=>({name:m.name||'',dest:m.dest||[],from:m.from||'',to:m.to||'',note:m.note||'',closed:!!m.closed});
+const shStrip=r=>{const o=Object.assign({},r);delete o.u;return JSON.stringify(o)};
+const shLocalJSON=m=>JSON.stringify([shMeta(m)].concat(SH_KINDS.map(k=>m[k]||[])));
+function shErr(e){const t=String(e&&e.message||e);if(/relation .*does not exist|shared_missions|mission_members|join_mission|404|PGRST20/i.test(t))return 'Die Team-Funktion ist in Supabase noch nicht eingerichtet (SQL-Block fehlt).';if(/code_not_found/.test(t))return 'Diesen Code gibt es nicht. Bitte prüfen.';return deErr(e)}
+async function shSync(m,quiet){if(!SES||!m.shared||m.shared.lost)return false;
+  if(!await ensureSession())return false;
+  const base=m._base||{recs:{},dels:{},meta:null};const now=Date.now();const snap=shLocalJSON(m);
+  const loc={};SH_KINDS.forEach(k=>{loc[k]={};(m[k]||[]).forEach(r=>{if(!r||!r.id)return;const b=(base.recs[k]||{})[r.id];const st=shStrip(r);loc[k][r.id]=Object.assign({},r,{u:b&&b.s===st?b.u:now})})});
+  const ldels=Object.assign({},base.dels||{});SH_KINDS.forEach(k=>Object.keys(base.recs[k]||{}).forEach(id=>{if(!loc[k][id]&&!(ldels[id]>=base.recs[k][id].u))ldels[id]=now}));
+  const lm=JSON.stringify(shMeta(m));const metaU=base.meta&&base.meta.s===lm?base.meta.u:now;
+  for(let at=0;at<4;at++){
+    const rows=await sbFetch('/rest/v1/shared_missions?id=eq.'+m.shared.id+'&select=data,version,code,owner');
+    if(!rows||!rows.length){m.shared.lost=true;save();if(!quiet)toast('Der gemeinsame Einsatz ist nicht mehr verfügbar.');return false}
+    const R=rows[0].data||{},rv=rows[0].version;const dels=Object.assign({},R.dels||{});
+    Object.entries(ldels).forEach(([id,t])=>{if(!dels[id]||dels[id]<t)dels[id]=t});
+    const cut=now-60*864e5;Object.keys(dels).forEach(id=>{if(dels[id]<cut)delete dels[id]});
+    const out={dels};
+    SH_KINDS.forEach(k=>{const map={};(R[k]||[]).forEach(r=>{if(r&&r.id)map[r.id]=r});Object.values(loc[k]).forEach(r=>{const o=map[r.id];if(!o||(r.u||0)>(o.u||0))map[r.id]=r});
+      out[k]=Object.values(map).filter(r=>!(dels[r.id]&&dels[r.id]>=(r.u||0)))});
+    const rmeta=R.meta||null;out.meta=(!rmeta||metaU>(rmeta.u||0))?Object.assign(JSON.parse(lm),{u:metaU}):rmeta;
+    if(JSON.stringify(out)!==JSON.stringify(R)){
+      const res=await sbFetch('/rest/v1/shared_missions?id=eq.'+m.shared.id+'&version=eq.'+rv,{method:'PATCH',headers:{'Prefer':'return=representation'},body:JSON.stringify({data:out,version:rv+1,updated_at:new Date().toISOString()})});
+      if(!res||!res.length)continue}
+    let mem=m.members||[];try{mem=await sbFetch('/rest/v1/mission_members?mission_id=eq.'+m.shared.id+'&select=user_id,name&order=joined_at')}catch(e){}
+    if(shLocalJSON(m)!==snap){shAgain=true;return false}
+    const before=snap;
+    SH_KINDS.forEach(k=>{m[k]=out[k].map(r=>{const o=Object.assign({},r);delete o.u;return o})});
+    const mt=out.meta||{};['name','dest','from','to','note'].forEach(k=>{if(mt[k]!==undefined)m[k]=mt[k]});m.closed=!!mt.closed;
+    m.members=mem;m.shared.code=rows[0].code;m.shared.owner=rows[0].owner===SES.user.id;m.shared.at=nowLocal();
+    const nb={recs:{},dels:out.dels,meta:{s:JSON.stringify(shMeta(m)),u:(out.meta||{}).u||now}};SH_KINDS.forEach(k=>{nb.recs[k]={};out[k].forEach(r=>{nb.recs[k][r.id]={s:shStrip(r),u:r.u||0}})});
+    m._base=nb;LS.set('ck_data',S);
+    return shLocalJSON(m)!==before}
+  if(!quiet)toast('Gleichzeitige Änderungen – bitte gleich nochmal versuchen');return false}
+let shTimer=null;
+function shSchedule(ms){if(!SES||!(S.missions||[]).some(m=>m.shared&&!m.shared.lost))return;clearTimeout(shTimer);shTimer=setTimeout(shSyncAll,ms||1500)}
+async function shSyncAll(quiet){if(shBusy){shAgain=true;return}shBusy=true;let changed=false;
+  try{for(const m of (S.missions||[]).filter(x=>x.shared&&!x.shared.lost)){try{if(await shSync(m,true))changed=true}catch(e){}}}finally{shBusy=false}
+  if(changed){store.save(true);const ae=document.activeElement;if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&$('view').contains(ae)))refresh()}
+  if(shAgain){shAgain=false;shSchedule(1500)}setStatus()}
+setInterval(()=>{if(document.visibilityState==='visible')shSyncAll(true)},20000);
+const CODEABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode=()=>Array.from({length:6},()=>CODEABC[Math.floor(Math.random()*CODEABC.length)]).join('');
+async function shShare(m){if(!SES){showLogin('Zum Teilen bitte anmelden.');return}
+  const me=(S.name||'').trim()||(SES.user.email||'').split('@')[0];
+  try{let row=null;for(let i=0;i<4&&!row;i++){try{const r=await sbFetch('/rest/v1/shared_missions',{method:'POST',headers:{'Prefer':'return=representation'},body:JSON.stringify({code:newCode(),data:{}})});row=r&&r[0]}catch(e){if(e.status!==409)throw e}}
+    if(!row)throw new Error('Code konnte nicht erzeugt werden');
+    await sbFetch('/rest/v1/mission_members',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify({mission_id:row.id,name:me})});
+    m.shared={id:row.id,code:row.code,owner:true,me};m._base=null;m.team=m.team||[];if(!m.team.some(t=>t.name===me))m.team.push({id:uid(),name:me});
+    await shSync(m);save();toast('Einsatz freigegeben – Code '+row.code);render()}
+  catch(e){toast(shErr(e))}}
+async function shJoin(){const code=($('jCode').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,''),name=($('jName').value||'').trim();const el=$('jErr');
+  const err=t=>{el.textContent=t;el.hidden=false};if(!SES){showLogin('Zum Beitreten bitte anmelden.');return}
+  if(code.length<6)return err('Bitte den 6-stelligen Code eingeben.');if(!name)return err('Bitte deinen Namen eingeben.');
+  if((S.missions||[]).some(x=>x.shared&&x.shared.code===code))return err('Diesem Einsatz bist du schon beigetreten.');
+  $('jGo').disabled=true;
+  try{const id=await sbFetch('/rest/v1/rpc/join_mission',{method:'POST',body:JSON.stringify({p_code:code,p_name:name})});
+    const m={id:'sh_'+id,name:'Gemeinsamer Einsatz',dest:[],from:'',to:'',note:'',created:today(),closed:false,items:[],todos:[],trips:[],team:[],pitems:[],shared:{id,code,owner:false,me:name}};
+    S.missions=(S.missions||[]).concat([m]);await shSync(m);if(!(m.team||[]).some(t=>t.name===name)){m.team.push({id:uid(),name});await shSync(m)}
+    S.cur=m.id;joinOpen=false;save();toast('Beigetreten: '+m.name);location.hash='packliste'}
+  catch(e){err(shErr(e));$('jGo').disabled=false}}
+async function shLeave(m){try{if(m.shared.owner&&!m.shared.lost)await sbFetch('/rest/v1/shared_missions?id=eq.'+m.shared.id,{method:'DELETE'});
+    else if(!m.shared.lost)await sbFetch('/rest/v1/mission_members?mission_id=eq.'+m.shared.id+'&user_id=eq.'+SES.user.id,{method:'DELETE'})}catch(e){toast(shErr(e));return false}return true}
+function inviteText(m){return 'Einladung zum gemeinsamen Einsatz „'+m.name+'“ in der Einsatz-Checkliste.\n1. App öffnen: '+SITE+'\n2. Anmelden oder registrieren\n3. Einsätze → „Einsatz beitreten“ → Code: '+m.shared.code}
+function teamHTML(m){if(!m.shared)return '';const mem=m.members||[];
+  return `<div class="shbox"><b>👥 Gemeinsamer Einsatz</b> · Code <span class="code">${esc(m.shared.code)}</span>${m.shared.lost?' · <span style="color:var(--bad)">nicht mehr verfügbar</span>':''}<br><span class="status" style="margin:0">${mem.length?mem.length+' beigetreten: '+mem.map(x=>esc(x.name)).join(', '):'Noch niemand beigetreten'}${m.shared.at?' · abgeglichen '+esc(m.shared.at.slice(11,16)):''}</span></div>`}
+
+/* ---------- PACKLISTE ---------- */
+function groupsOf(m,items){const order=catsL().concat(Array.from(new Set(items.map(i=>i.cat))).filter(c=>!catsL().includes(c)));
+  return order.map(c=>{const ic=items.filter(i=>i.cat===c);const subs=subsOf(c).concat(Array.from(new Set(ic.map(i=>i.sub))).filter(s=>!subsOf(c).includes(s)));
+    return {c,subs:subs.map(s=>({s,items:ic.filter(i=>i.sub===s)})).filter(x=>x.items.length),n:ic.length}}).filter(g=>g.n)}
+function viewPackliste(){const m=curM();if(!m){$('view').innerHTML=noMission();return}
+  const all=PL(m);const counts=Object.fromEntries(ST.map(x=>[x.k,all.filter(i=>i.st===x.k).length]));
+  const items=fStatus==='alle'?all:all.filter(i=>i.st===fStatus);
+  let h=mSel()+listSel(m)+`<div class="sec" style="padding-top:6px">${progBarL(all)}
+    <span class="lbl" style="margin-top:14px">Filter</span><div class="row"><button class="chip${fStatus==='alle'?' on':''}" type="button" data-a="filt" data-v="alle" aria-pressed="${fStatus==='alle'}">Alle ${all.length}</button>${ST.map(x=>`<button class="chip${fStatus===x.k?' on':''}" type="button" data-a="filt" data-v="${x.k}" aria-pressed="${fStatus===x.k}">${x.i} ${esc(x.s)} ${counts[x.k]}</button>`).join('')}</div></div>`;
+  if(!all.length)h+=`<div class="empty"><p>${packFor==='mine'?'Deine persönliche Packliste ist noch leer. Nur du siehst sie.':'Die gemeinsame Packliste ist noch leer.'}</p><p>Unten bei „Gegenstände hinzufügen“ eine Kategorie aufklappen und Gegenstände anhaken.</p></div>`;
+  else if(!items.length)h+=`<p class="status">Keine Gegenstände mit Status „${esc(STK[fStatus].t)}“.</p>`;
+  groupsOf(m,items).forEach(g=>{const ga=all.filter(i=>i.cat===g.c),gn=ga.filter(i=>i.st!=='nb').length,gp=ga.filter(i=>i.st==='gepackt').length;
+    h+=`<div class="month"><span>${esc(g.c)}</span><span>${gp}/${gn} gepackt</span></div>`;
+    g.subs.forEach(sg=>{if(sg.s)h+=`<p class="subh">${esc(sg.s)}</p>`;
+      sg.items.forEach(i=>{const o=openItem===i.id;
+        h+=`<div class="irow st-${i.st}"><button class="iname" type="button" data-a="iopen" data-v="${i.id}" aria-expanded="${o}"><span class="nm">${+i.qty>1?esc(i.qty)+'× ':''}${esc(i.name)}</span>${i.serial||i.note?`<span class="meta">${esc([i.serial?'Nr. '+i.serial:'',i.note].filter(Boolean).join(' · '))}</span>`:''}</button>
+          <div class="sbtns" role="group" aria-label="Status ${esc(i.name)}">${ST.map(x=>`<button class="sb s-${x.k}${i.st===x.k?' on':''}" type="button" data-a="setst" data-v="${i.id}" data-s="${x.k}" aria-pressed="${i.st===x.k}" title="${esc(x.t)}"><span aria-hidden="true">${x.i}</span><small>${esc(x.s)}</small></button>`).join('')}</div>
+          ${o?`<div class="idet"><label class="lbl" for="inm_${i.id}">Bezeichnung</label><input class="field" id="inm_${i.id}" data-inm="${i.id}" maxlength="60" value="${esc(i.name)}" style="margin-bottom:10px"><div class="grid2"><div><label class="lbl" for="iq_${i.id}">Anzahl</label><input class="field" type="number" min="1" max="999" id="iq_${i.id}" data-iq="${i.id}" value="${esc(i.qty)}"></div>
+            <div><label class="lbl" for="is_${i.id}">Seriennummer</label><input class="field" id="is_${i.id}" data-is="${i.id}" maxlength="40" value="${esc(i.serial)}" placeholder="optional"></div></div>
+            <label class="lbl" for="in_${i.id}" style="margin-top:10px">Beschreibung</label><input class="field" id="in_${i.id}" data-in="${i.id}" maxlength="200" value="${esc(i.note)}" placeholder="z. B. Modell, Größe, bei Kamerad X abholen">
+            <p class="status" style="margin-top:6px">Änderungen hier gelten nur für diesen Einsatz. Für alle Einsätze: unten bei „Gegenstände hinzufügen“ → „✎ Bearbeiten“.</p>
+            <div class="row" style="margin-top:10px"><button class="btn danger" type="button" data-a="irm" data-v="${i.id}">Aus der Liste entfernen</button><button class="btn" type="button" data-a="iopen" data-v="${i.id}">Schließen</button></div></div>`:''}</div>`})})});
+  h+=addPanel(m)+`<p class="status" id="syncState"></p>`;
+  $('view').innerHTML=h;
+  $('view').querySelectorAll('[data-iq]').forEach(x=>x.addEventListener('change',()=>{const i=findIt(m,x.dataset.iq);i.qty=Math.max(1,+x.value||1);save()}));
+  $('view').querySelectorAll('[data-is]').forEach(x=>x.addEventListener('change',()=>{const i=findIt(m,x.dataset.is);i.serial=x.value.trim();save()}));
+  $('view').querySelectorAll('[data-inm]').forEach(x=>x.addEventListener('change',()=>{const i=findIt(m,x.dataset.inm);const v=x.value.trim();if(v){i.name=v;save();const y=window.scrollY;render();window.scrollTo(0,y)}else x.value=i.name}));
+  $('view').querySelectorAll('[data-in]').forEach(x=>x.addEventListener('change',()=>{const i=findIt(m,x.dataset.in);i.note=x.value.trim();save()}));
+  $('view').querySelectorAll('[data-tog]').forEach(cb=>cb.addEventListener('change',()=>{const [c,sb,n]=cb.dataset.tog.split('\u0001');const L=PL(m);const ex=L.find(i=>i.cat===c&&i.sub===sb&&i.name===n);
+    if(ex)m[LK()]=L.filter(i=>i!==ex);else L.push(catItem(c,sb,n));save();const y=window.scrollY;render();window.scrollTo(0,y)}));
+  bindAdder();setStatus()}
+function progBarL(L){const n=L.filter(i=>i.st!=='nb').length,p=L.filter(i=>i.st==='gepackt').length,pct=n?Math.round(p*100/n):0;return `<div class="bar"><div class="t"><span>Eingepackt</span><span>${p} / ${n} · ${pct} %</span></div><div class="track"><div class="fill" style="width:${pct}%"></div></div></div>`}
+function listSel(m){const g=(m.items||[]).length,mi=(m.pitems||[]).length;
+  return `<div class="sec" style="padding:4px 0 10px"><span class="lbl">Liste</span><div class="seg"><button class="chip${packFor==='gemeinsam'?' on':''}" type="button" data-a="packfor" data-v="gemeinsam" aria-pressed="${packFor==='gemeinsam'}">Gemeinsam · ${g}</button><button class="chip${packFor==='mine'?' on':''}" type="button" data-a="packfor" data-v="mine" aria-pressed="${packFor==='mine'}">Meine Liste · ${mi}</button></div>
+    <p class="status" style="margin-top:6px">${packFor==='mine'?'Persönliche Liste von '+esc(myName(m))+' – nur du siehst sie.':(m.shared?'Alle Beamten des Einsatzes bearbeiten diese Liste gemeinsam.':'Gemeinsame Ausrüstung des Teams.')}</p></div>`}
+function addPanel(m){if(!addOpen)return `<div class="sec"><button class="btn solid big" type="button" data-a="addtog">+ Gegenstände hinzufügen</button></div>`;
+  if(catEdit)return addPanelChips(m);
+  const L=PL(m);const inL=(c,sb,n)=>L.some(i=>i.cat===c&&i.sub===sb&&i.name===n);const SEP='\u0001';
+  const chev=o=>`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">${o?'<path d="M6 9l6 6 6-6"/>':'<path d="M9 6l6 6-6 6"/>'}</svg>`;
+  const rows=(c,sb)=>{const its=itemsOf(c,sb);let r=its.map(n=>{const io=itemObj(c,sb,n)||{};const on=inL(c,sb,n);
+      return `<label class="arow${sb?' sub':''}"><input class="ack" type="checkbox" data-tog="${esc(c+SEP+sb+SEP+n)}"${on?' checked':''}><span class="an">${esc(n)}${io.desc?`<small>${esc(io.desc)}</small>`:''}</span>${+io.qty>1?`<span class="aq">${esc(io.qty)}×</span>`:''}</label>`}).join('');
+    if(!its.length)r+=`<p class="status" style="margin:8px 12px">Noch keine Gegenstände.</p>`;
+    const open=adderOpen==='item'&&addCat===c&&addSub===sb;
+    r+=`<div class="afoot${sb?' sub':''}">${its.some(n=>!inL(c,sb,n))?`<button class="btn sm" type="button" data-a="accall" data-v="${esc(c+SEP+sb)}">Alle anhaken</button>`:''}<button class="btn sm" type="button" data-a="accadd" data-v="${esc(c+SEP+sb)}">${open?'Abbrechen':'+ Eigener Gegenstand'}</button></div>`;
+    if(open)r+=`<div style="padding:0 12px 12px">${chipsHTML('item',[],'pitem',{add:'',ph:'z. B. Ersatzakku'}).replace(/<div class="row"><\/div>/,'')}</div>`;
+    return r};
+  let h=`<div class="sec addpanel"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span class="lbl" style="margin:0">Hinzufügen zu: ${packFor==='mine'?'Meine Liste':'Gemeinsam'}</span><span class="row"><button class="btn sm" type="button" data-a="catedit">✎ Katalog bearbeiten</button><button class="btn sm" type="button" data-a="addtog">Schließen</button></span></div>
+    <p class="status" style="margin:6px 0 10px">Überbegriff antippen zum Aufklappen, Gegenstände anhaken. Haken entfernen nimmt den Gegenstand wieder aus der Liste.</p><div class="acc">`;
+  catsL().forEach(c=>{const subs=subsOf(c);const tot=subs.reduce((t,sb)=>t+itemsOf(c,sb).length,0);const sel=subs.reduce((t,sb)=>t+itemsOf(c,sb).filter(n=>inL(c,sb,n)).length,0);const o=accOpen.includes('c'+SEP+c);
+    h+=`<button class="acch${sel?' has':''}" type="button" data-a="acc" data-v="${esc('c'+SEP+c)}" aria-expanded="${o}">${chev(o)}<span class="at">${esc(c)}</span><span class="ac">${sel} / ${tot}</span></button>`;
+    if(!o)return;
+    const rs=realSubs(c);
+    if(!rs.length){h+=rows(c,'');return}
+    subs.forEach(sb=>{if(sb===''&&!itemsOf(c,'').length)return;const st=itemsOf(c,sb).length,ss=itemsOf(c,sb).filter(n=>inL(c,sb,n)).length;const so=accOpen.includes('s'+SEP+c+SEP+sb);
+      h+=`<button class="acch sub${ss?' has':''}" type="button" data-a="acc" data-v="${esc('s'+SEP+c+SEP+sb)}" aria-expanded="${so}">${chev(so)}<span class="at">${esc(sb||'Allgemein')}</span><span class="ac">${ss} / ${st}</span></button>`;
+      if(so)h+=rows(c,sb)})});
+  return h+`</div></div>`}
+function addPanelChips(m){if(!addOpen)return `<div class="sec"><button class="btn solid big" type="button" data-a="addtog">+ Gegenstände hinzufügen</button></div>`;
+  const cats=catsL();if(!addCat||!cats.includes(addCat))addCat=cats[0]||null;
+  let h=`<div class="sec addpanel"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="lbl" style="margin:0">Katalog bearbeiten</span><button class="btn solid" type="button" data-a="catedit">Fertig</button></div>
+    <span class="lbl" style="margin-top:14px">Kategorie</span>${chipsHTML('cat',cats.map(c=>({v:c,l:c,n:c,on:c===addCat})),'pcat',{add:'Eigene Kategorie',ph:'z. B. Fahrzeug'})}`;
+  if(addCat){const subs=realSubs(addCat);const hasPlain=subsOf(addCat).includes('');
+    if(subs.length||addCat==='Waffen'){if(!addSub||!subsOf(addCat).includes(addSub))addSub=subs[0]||'';
+      h+=`<span class="lbl" style="margin-top:14px">Untergruppe</span>${chipsHTML('sub',(hasPlain?[{v:'',l:'Allgemein',n:'Allgemein',on:addSub===''}]:[]).concat(subs.map(s=>({v:s,l:s,n:s,on:s===addSub}))),'psub',{add:'Eigene Untergruppe',ph:'z. B. Optik'})}`}
+    else addSub='';
+    const its=itemsOf(addCat,addSub);const inM=n=>PL(m).some(i=>i.cat===addCat&&i.sub===addSub&&i.name===n);
+    h+=`<span class="lbl" style="margin-top:14px">${esc(addCat)}${addSub?' · '+esc(addSub):''} – antippen zum Hinzufügen</span>${chipsHTML('item',its.map(n=>{const io=itemObj(addCat,addSub,n)||{};return {v:n,n,l:(inM(n)?'✓ ':'')+(+io.qty>1?io.qty+'× ':'')+n,on:inM(n)}}),'pitem',{add:'Eigener Gegenstand',ph:'z. B. Ersatzakku'})}
+      ${its.some(n=>!inM(n))?`<div class="row" style="margin-top:10px"><button class="btn" type="button" data-a="pall">Alle ${its.filter(n=>!inM(n)).length} hinzufügen</button></div>`:''}
+      ${its.some(n=>(itemObj(addCat,addSub,n)||{}).desc)?`<div class="desclist">${its.filter(n=>(itemObj(addCat,addSub,n)||{}).desc).map(n=>`<p><b>${esc(n)}:</b> ${esc(itemObj(addCat,addSub,n).desc)}</p>`).join('')}</div>`:''}
+      <p class="status">✓ = schon in der Liste. Nochmals antippen entfernt den Gegenstand wieder aus diesem Einsatz. „✎ Bearbeiten“ ändert Bezeichnung, Anzahl und Beschreibung, „− Entfernen“ löscht Einträge aus der Auswahl.</p>`}
+  return h+'</div>'}
+function bindAdder(){const i=$('addIn');if(i){i.focus();i.addEventListener('keydown',e=>{if(e.key==='Enter')document.querySelector('[data-a="addok"]').click();if(e.key==='Escape'){adderOpen=null;render()}})}}
+
+/* ---------- TO-DO ---------- */
+function whoOpts(m,sel){const names=(m.team||[]).map(t=>t.name);if(sel&&!names.includes(sel))names.push(sel);return `<option value=>– niemand –</option>`+names.map(n=>`<option${n===sel?' selected':''}>${esc(n)}</option>`).join('')}
+function todoSeg(m){const tr=(m.trips||[]);const bs=tr.length?borders(curTrip(m)):[];
+  return `<div class="sec" style="padding:4px 0 12px"><div class="seg"><button class="chip${todoTab==='aufgaben'?' on':''}" type="button" data-a="todotab" data-v="aufgaben" aria-pressed="${todoTab==='aufgaben'}">📋 Aufgaben · ${openTodos(m).length} offen</button><button class="chip${todoTab==='route'?' on':''}" type="button" data-a="todotab" data-v="route" aria-pressed="${todoTab==='route'}">🚗 Fahrtstrecke${tr.length?' · '+bs.filter(b=>b.x.at).length+'/'+bs.length:''}</button></div></div>`}
+function viewTodo(){const m=curM();if(!m){$('view').innerHTML=noMission();return}
+  if(todoTab==='route'){$('view').innerHTML=mSel()+todoSeg(m)+routeHTML(m)+`<p class="status" id="syncState"></p>`;bindRoute(m);setStatus();return}
+  const t=today(),byDue=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999');
+  const grp={offen:(m.todos||[]).filter(x=>tst(x)==='offen').sort(byDue),teil:(m.todos||[]).filter(x=>tst(x)==='teil').sort(byDue),erledigt:(m.todos||[]).filter(x=>tst(x)==='erledigt').sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''))};
+  const cls=x=>tst(x)==='erledigt'?'done':x.due&&x.due<t?'bad':x.due&&dayDiff(x.due,t)<=7?'due':'';
+  const row=x=>{const k=tst(x),c=cls(x);
+    if(tdEdit===x.id)return `<div class="todo2 edit"><label class="lbl" for="tdEd">Aufgabe</label><input class="field" id="tdEd" maxlength="160" value="${esc(x.text)}">
+      <div class="grid2" style="margin-top:10px"><div><label class="lbl" for="tdEdDue">Fällig am</label><input class="field" type="date" id="tdEdDue" value="${esc(x.due)}"></div><div><label class="lbl" for="tdEdWho">Zuständig</label><select class="field" id="tdEdWho">${whoOpts(m,x.who||'')}</select></div></div>
+      <label class="lbl" for="tdEdNote" style="margin-top:10px">Notiz</label><textarea class="field" id="tdEdNote" maxlength="1000" placeholder="z. B. Unterlagen bei Botschaft abgegeben, warte auf Rückmeldung">${esc(x.note||'')}</textarea>
+      <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="tdedsave" data-v="${x.id}">Speichern</button><button class="btn" type="button" data-a="tdedit" data-v="${x.id}">Abbrechen</button><button class="btn danger" type="button" data-a="tdrm" data-v="${x.id}">Löschen</button></div></div>`;
+    return `<div class="todo2 ts-${k} ${c}"><button class="ttxt" type="button" data-a="tdedit" data-v="${x.id}" title="Antippen zum Bearbeiten">${esc(x.text)} <span aria-hidden="true" style="color:var(--lbl)">✎</span></button>
+      <p class="tmeta">${x.due?'Fällig: '+esc(fmtD(x.due)):'Kein Fälligkeitsdatum'}${c==='bad'?' · <span class="tw">Überfällig</span>':c==='due'?' · <span class="tw">Bald fällig</span>':''}${k==='erledigt'&&x.doneAt?' · erledigt am '+esc(fmtD(x.doneAt)):''}${x.who?' · <b class="who">Zuständig: '+esc(x.who)+'</b>':''}</p>
+      ${x.note?`<p class="tnote">${esc(x.note).replace(/\n/g,'<br>')}</p>`:''}
+      <div class="tsbtns" role="group" aria-label="Status ${esc(x.text)}">${TST.map(s=>`<button class="sb ts-${s.k}${k===s.k?' on':''}" type="button" data-a="tdst" data-v="${x.id}" data-s="${s.k}" aria-pressed="${k===s.k}"><span aria-hidden="true">${s.i}</span><small>${esc(s.t)}</small></button>`).join('')}</div></div>`};
+  const sec=(k,lbl,empty)=>`<div class="sec"><span class="lbl">${lbl} (${grp[k].length})</span>${grp[k].length?grp[k].map(row).join(''):`<p class="status" style="margin:0">${empty}</p>`}</div>`;
+  let h=mSel()+todoSeg(m)+`<div class="sec" style="padding-top:6px"><span class="lbl">Neue Aufgabe</span>
+    <input class="field" id="tdText" maxlength="160" placeholder="z. B. Starlink abholen">
+    <div class="grid2" style="margin-top:10px"><div><label class="lbl" for="tdDue">Fällig am</label><input class="field" type="date" id="tdDue"></div><div><label class="lbl" for="tdWho">Zuständig</label><select class="field" id="tdWho">${whoOpts(m,'')}</select></div></div>
+    <label class="lbl" for="tdNote" style="margin-top:10px">Notiz (optional)</label><textarea class="field" id="tdNote" maxlength="1000" placeholder="z. B. Ansprechpartner, Telefonnummer, was noch fehlt"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="tdadd">Aufgabe hinzufügen</button></div>
+    <span class="lbl" style="margin-top:16px">Vorschläge – antippen zum Übernehmen</span>${chipsHTML('todo',todoL().map(x=>({v:x,n:x,l:(m.todos.some(y=>y.text===x)?'✓ ':'')+x,on:m.todos.some(y=>y.text===x)})),'tdsug',{add:'Eigener Vorschlag',ph:'Aufgabe als Vorschlag merken'})}</div>
+  ${sec('offen','⬜ Offen','Keine offenen Aufgaben.')}${sec('teil','⏳ Teilweise erledigt','Keine teilweise erledigten Aufgaben.')}${grp.erledigt.length?sec('erledigt','✅ Erledigt',''):''}
+  <p class="status" id="syncState"></p>`;
+  $('view').innerHTML=h;bindAdder();setStatus()}
+
+/* ---------- Fahrtstrecke ---------- */
+const NB_RAW=`Österreich:Deutschland,Tschechien,Slowakei,Ungarn,Slowenien,Italien,Schweiz,Liechtenstein
+Deutschland:Schweiz,Frankreich,Luxemburg,Belgien,Niederlande,Dänemark,Polen,Tschechien
+Schweiz:Liechtenstein,Italien,Frankreich
+Italien:Frankreich,Slowenien,San Marino,Vatikanstadt
+Frankreich:Belgien,Luxemburg,Monaco,Spanien,Andorra
+Spanien:Andorra,Portugal
+Belgien:Luxemburg,Niederlande
+Polen:Tschechien,Slowakei,Ukraine,Belarus,Litauen,Russland
+Tschechien:Slowakei
+Slowakei:Ukraine,Ungarn
+Ungarn:Ukraine,Rumänien,Serbien,Kroatien,Slowenien
+Slowenien:Kroatien
+Kroatien:Serbien,Bosnien und Herzegowina,Montenegro
+Bosnien und Herzegowina:Serbien,Montenegro
+Serbien:Rumänien,Bulgarien,Nordmazedonien,Kosovo,Montenegro
+Montenegro:Kosovo,Albanien
+Kosovo:Albanien,Nordmazedonien
+Albanien:Nordmazedonien,Griechenland
+Nordmazedonien:Griechenland,Bulgarien
+Griechenland:Bulgarien,Türkei
+Bulgarien:Rumänien,Türkei
+Rumänien:Moldau,Ukraine
+Moldau:Ukraine
+Ukraine:Belarus,Russland
+Belarus:Litauen,Lettland,Russland
+Litauen:Lettland,Russland
+Lettland:Estland,Russland
+Estland:Russland
+Finnland:Schweden,Norwegen,Russland
+Schweden:Norwegen
+Norwegen:Russland
+Russland:Georgien,Aserbaidschan,Kasachstan,China,Mongolei,Nordkorea
+Türkei:Georgien,Armenien,Aserbaidschan,Iran,Irak,Syrien
+Georgien:Armenien,Aserbaidschan
+Armenien:Aserbaidschan,Iran
+Aserbaidschan:Iran
+Iran:Turkmenistan,Afghanistan,Pakistan,Irak
+Irak:Kuwait,Saudi-Arabien,Jordanien,Syrien
+Syrien:Jordanien,Israel,Libanon
+Libanon:Israel
+Israel:Jordanien,Ägypten,Palästina
+Palästina:Jordanien,Ägypten
+Jordanien:Saudi-Arabien
+Saudi-Arabien:Kuwait,Katar,Vereinigte Arabische Emirate,Oman,Jemen
+Vereinigte Arabische Emirate:Oman
+Oman:Jemen
+Ägypten:Libyen,Sudan
+Libyen:Sudan,Tschad,Niger,Algerien,Tunesien
+Sudan:Tschad,Zentralafrikanische Republik,Südsudan,Äthiopien,Eritrea
+Eritrea:Äthiopien,Dschibuti
+Äthiopien:Dschibuti,Somalia,Kenia,Südsudan
+Dschibuti:Somalia
+Somalia:Kenia
+Kenia:Tansania,Uganda,Südsudan
+Südsudan:Uganda,Demokratische Republik Kongo,Zentralafrikanische Republik
+Afghanistan:Turkmenistan,Usbekistan,Tadschikistan,China,Pakistan
+Pakistan:China,Indien
+Turkmenistan:Kasachstan,Usbekistan
+Usbekistan:Kasachstan,Kirgisistan,Tadschikistan
+Tadschikistan:Kirgisistan,China
+Kirgisistan:Kasachstan,China
+Kasachstan:China
+Indien:China,Nepal,Bhutan,Bangladesch,Myanmar
+China:Mongolei,Nepal,Bhutan,Myanmar,Laos,Vietnam,Nordkorea
+Algerien:Tunesien,Niger,Mali,Mauretanien,Marokko`;
+const NB={};NB_RAW.split('\n').forEach(l=>{const i=l.indexOf(':');const a=l.slice(0,i);l.slice(i+1).split(',').forEach(b=>{(NB[a]=NB[a]||[]).push(b);(NB[b]=NB[b]||[]);if(!NB[b].includes(a))NB[b].push(a)})});
+const ROUTE_PRESET={
+  'Bosnien und Herzegowina':['Österreich','Slowenien','Kroatien','Bosnien und Herzegowina'],
+  'Montenegro':['Österreich','Slowenien','Kroatien','Bosnien und Herzegowina','Montenegro'],
+  'Kroatien':['Österreich','Slowenien','Kroatien'],
+  'Serbien':['Österreich','Ungarn','Serbien'],
+  'Kosovo':['Österreich','Ungarn','Serbien','Kosovo'],
+  'Nordmazedonien':['Österreich','Ungarn','Serbien','Nordmazedonien'],
+  'Ukraine':['Österreich','Slowakei','Ukraine'],
+  'Türkei':['Österreich','Ungarn','Serbien','Bulgarien','Türkei'],
+  'Irak':['Österreich','Ungarn','Serbien','Bulgarien','Türkei','Irak'],
+  'Iran':['Österreich','Ungarn','Serbien','Bulgarien','Türkei','Iran'],
+  'Pakistan':['Österreich','Ungarn','Serbien','Bulgarien','Türkei','Iran','Pakistan'],
+  'Afghanistan':['Österreich','Ungarn','Serbien','Bulgarien','Türkei','Iran','Afghanistan'],
+  'Äthiopien':['Österreich','Äthiopien']
+};
+const AVOID=['Russland','Belarus','China','Syrien','Israel','Palästina','Libyen','Jemen','Nordkorea'];
+const CROSS={
+  'Österreich|Slowenien':['Spielfeld / Šentilj','Karawankentunnel','Loiblpass','Bad Radkersburg / Gornja Radgona'],
+  'Kroatien|Slowenien':['Obrežje / Bregana','Gruškovje / Macelj','Rupa / Pasjak'],
+  'Bosnien und Herzegowina|Kroatien':['Stara Gradiška / Gradiška','Slavonski Brod / Brod','Bijača / Nova Sela','Metković / Doljani'],
+  'Bosnien und Herzegowina|Montenegro':['Klobuk / Ilino Brdo','Vraćenovići / Deleuša','Hum / Šćepan Polje'],
+  'Bosnien und Herzegowina|Serbien':['Rača','Karakaj / Mali Zvornik'],
+  'Kroatien|Montenegro':['Karasovići / Debeli Brijeg'],
+  'Kroatien|Serbien':['Bajakovo / Batrovci'],
+  'Österreich|Ungarn':['Nickelsdorf / Hegyeshalom','Klingenbach / Sopron','Heiligenkreuz / Rábafüzes'],
+  'Serbien|Ungarn':['Röszke / Horgoš','Tompa / Kelebija'],
+  'Österreich|Slowakei':['Kittsee / Jarovce','Berg / Petržalka'],
+  'Slowakei|Ukraine':['Vyšné Nemecké / Uschhorod'],
+  'Ukraine|Ungarn':['Záhony / Tschop','Beregsurány / Luschanka'],
+  'Polen|Ukraine':['Medyka / Schehyni','Korczowa / Krakowez','Dorohusk / Jahodyn'],
+  'Bulgarien|Serbien':['Gradina / Kalotina'],
+  'Bulgarien|Türkei':['Kapitan Andreevo / Kapıkule'],
+  'Griechenland|Türkei':['Kipoi / İpsala'],
+  'Nordmazedonien|Serbien':['Preševo / Tabanovce'],
+  'Montenegro|Serbien':['Dobrakovo / Gostun'],
+  'Iran|Türkei':['Gürbulak / Bazargan','Kapıköy / Razi'],
+  'Irak|Türkei':['Habur / Ibrahim Khalil'],
+  'Iran|Pakistan':['Mirjaveh / Taftan'],
+  'Afghanistan|Pakistan':['Torkham','Chaman / Spin Boldak'],
+  'Afghanistan|Iran':['Dogharoun / Islam Qala','Milak / Zaranj'],
+  'Deutschland|Österreich':['Walserberg','Suben','Kiefersfelden / Kufstein'],
+  'Italien|Österreich':['Brenner','Arnoldstein / Tarvisio'],
+  'Österreich|Tschechien':['Drasenhofen / Mikulov','Wullowitz / Dolní Dvořiště'],
+  'Rumänien|Ungarn':['Nădlac / Csanádpalota','Borș / Ártánd']
+};
+const crossSug=(a,b)=>CROSS[[a,b].sort((x,y)=>x.localeCompare(y,'de')).join('|')]||[];
+function routeFor(from,to){if(!from||!to)return [from||'Österreich'];if(from===to)return [from];
+  if(from==='Österreich'&&ROUTE_PRESET[to])return ROUTE_PRESET[to].slice();
+  const prev={[from]:null},q=[from];while(q.length){const c=q.shift();if(c===to)break;(NB[c]||[]).forEach(n=>{if(!(n in prev)&&(n===to||!AVOID.includes(n))){prev[n]=c;q.push(n)}})}
+  if(!(to in prev))return [from,to];const r=[];for(let c=to;c!==null;c=prev[c])r.unshift(c);return r}
+function nowLocal(){const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())}
+const fmtDT=s=>s?fmtD(s.slice(0,10))+', '+s.slice(11,16)+' Uhr':'';
+const xKey=(a,b)=>a+'>'+b;
+function borders(tr){const r=[];for(let i=0;i<tr.c.length-1;i++){const k=xKey(tr.c[i],tr.c[i+1]);r.push({i,a:tr.c[i],b:tr.c[i+1],k,x:(tr.x||{})[k]||{}})}return r}
+function curTrip(m){m.trips=m.trips||[];let t=m.trips.find(x=>x.id===tripSel);if(!t){t=m.trips[0]||null;tripSel=t?t.id:null}return t}
+function tripText(m,tr){const bs=borders(tr);return 'Fahrtstrecke '+tr.name+' – '+m.name+(S.name?' ('+S.name+')':'')+':\n'+tr.c.join(' → ')+'\n'+bs.map(b=>'• '+b.a+' → '+b.b+(b.x.p?' ('+b.x.p+')':'')+': '+(b.x.at?fmtDT(b.x.at):'noch nicht passiert')+(b.x.n?' – '+b.x.n:'')).join('\n')}
+function routeHTML(m){const tr=curTrip(m);const all=allCountries();
+  const cOpt=(sel)=>all.map(c=>`<option value="${esc(c)}"${c===sel?' selected':''}>${esc(c)}</option>`).join('');
+  if(!tr){const dc=(m.dest&&m.dest[0]&&m.dest[0].country)||'';
+    return `<div class="sec"><span class="lbl">Fahrtstrecke anlegen</span><p style="margin:0 0 12px">Die App schlägt die Länder auf dem Landweg vor. Du kannst sie danach beliebig ändern. Bei Anreise mit dem Flugzeug brauchst du keine Fahrtstrecke.</p>
+      <div class="grid2"><div><label class="lbl" for="rtFrom">Start</label><select class="field" id="rtFrom">${cOpt('Österreich')}</select></div>
+      <div><label class="lbl" for="rtTo">Ziel</label><select class="field" id="rtTo"><option value="">– Ziel wählen –</option>${cOpt(dc)}</select></div></div>
+      <div class="row" style="margin-top:12px"><button class="btn solid" type="button" data-a="rtnew">Strecke vorschlagen</button></div></div>`}
+  const bs=borders(tr),done=bs.filter(b=>b.x.at).length,next=bs.find(b=>!b.x.at);
+  let h=`<div class="sec" style="padding-top:6px">${m.trips.length>1||true?`<div class="row">${m.trips.map(t=>`<button class="chip${t.id===tr.id?' on':''}" type="button" data-a="rtpick" data-v="${t.id}" aria-pressed="${t.id===tr.id}">${esc(t.name)}</button>`).join('')}${m.trips.some(t=>t.name==='Rückfahrt')?'':`<button class="chip add" type="button" data-a="rtback">+ Rückfahrt anlegen</button>`}</div>`:''}
+    <p class="rline">${tr.c.map(esc).join(' <span aria-hidden="true">→</span> ')}</p>
+    <div class="bar"><div class="t"><span>Grenzen passiert</span><span>${done} / ${bs.length}</span></div><div class="track"><div class="fill" style="width:${bs.length?Math.round(done*100/bs.length):0}%"></div></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn" type="button" data-a="rtedit">${routeEdit?'Bearbeiten beenden':'✎ Strecke bearbeiten'}</button><button class="btn" type="button" data-a="rtcopy">Status kopieren</button></div>
+    <textarea class="field" id="msgBox" hidden readonly style="margin-top:10px"></textarea></div>`;
+  if(routeEdit){h+=`<div class="sec edbox"><span class="lbl">Länder der Strecke (${esc(tr.name)})</span>${tr.c.map((c,i)=>`<div class="custom"><span>${i+1}. ${esc(c)}</span><span style="display:flex"><button class="x" type="button" data-a="rtup" data-v="${i}" ${i?'':'disabled'} aria-label="${esc(c)} nach oben">↑</button><button class="x" type="button" data-a="rtdn" data-v="${i}" ${i<tr.c.length-1?'':'disabled'} aria-label="${esc(c)} nach unten">↓</button><button class="x" type="button" data-a="rtrm" data-v="${i}" aria-label="${esc(c)} entfernen">×</button></span></div>`).join('')}
+      <div class="adder"><select class="field" id="rtAdd"><option value="">– Land wählen –</option>${cOpt('')}</select><button class="btn solid" type="button" data-a="rtadd">Einfügen</button></div>
+      <p class="status">„Einfügen“ setzt das Land vor das letzte Land (Ziel). Mit ↑ ↓ änderst du die Reihenfolge.</p>
+      <div class="adder"><input class="field" id="rtName" maxlength="40" value="${esc(tr.name)}" aria-label="Name der Strecke"><button class="btn" type="button" data-a="rtren">Umbenennen</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn danger" type="button" data-a="rtdel">Diese Strecke löschen</button></div></div>`}
+  h+=bs.map((b,n)=>{const st=b.x.at?'done':next&&next.k===b.k?'next':'';const sg=crossSug(b.a,b.b);
+    return `<div class="bcard ${st}"><div class="bh"><span class="lbl" style="margin:0">Grenze ${n+1}</span><span class="bst">${b.x.at?'✅ Passiert':st==='next'?'➜ Nächste Grenze':'Offen'}</span></div>
+      <p class="bpair">${esc(b.a)} → ${esc(b.b)}</p>
+      <label class="lbl" for="xp_${n}" style="margin-top:8px">Grenzübergang</label><input class="field" id="xp_${n}" data-xp="${esc(b.k)}" maxlength="80" value="${esc(b.x.p||'')}" placeholder="z. B. Spielfeld / Šentilj">
+      ${sg.length?`<div class="row" style="margin-top:6px">${sg.map(x=>`<button class="chip mini${b.x.p===x?' on':''}" type="button" data-a="xsug" data-k="${esc(b.k)}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}
+      ${b.x.at?`<p class="btime">Passiert am ${esc(fmtDT(b.x.at))}</p>`:''}
+      <div class="row" style="margin-top:10px;align-items:flex-end"><button class="btn solid" type="button" data-a="xnow" data-k="${esc(b.k)}">${b.x.at?'Zeit auf jetzt setzen':'Jetzt passiert'}</button>
+        <div style="flex:1 1 190px;min-width:0"><label class="lbl" for="xat_${n}">Zeit manuell</label><input class="field" type="datetime-local" id="xat_${n}" data-xat="${esc(b.k)}" value="${esc(b.x.at||'')}"></div></div>
+      <label class="lbl" for="xn_${n}" style="margin-top:10px">Notiz</label><input class="field" id="xn_${n}" data-xn="${esc(b.k)}" maxlength="200" value="${esc(b.x.n||'')}" placeholder="z. B. 40 Min. Wartezeit, Kontrolle Fahrzeug">
+      ${b.x.at?`<div class="row" style="margin-top:8px"><button class="btn" type="button" data-a="xclr" data-k="${esc(b.k)}">Zeit löschen</button></div>`:''}</div>`}).join('');
+  if(!bs.length)h+=`<p class="status">Die Strecke hat nur ein Land. Über „✎ Strecke bearbeiten“ Länder hinzufügen.</p>`;
+  return h+rxHTML(m,tr)}
+function bindRoute(m){const tr=curTrip(m);if(!tr)return;const X=k=>{tr.x=tr.x||{};return tr.x[k]=tr.x[k]||{}};
+  $('view').querySelectorAll('[data-xp]').forEach(i=>i.addEventListener('change',()=>{X(i.dataset.xp).p=i.value.trim();save()}));
+  $('view').querySelectorAll('[data-xn]').forEach(i=>i.addEventListener('change',()=>{X(i.dataset.xn).n=i.value.trim();save()}));
+  $('view').querySelectorAll('[data-xat]').forEach(i=>i.addEventListener('change',()=>{X(i.dataset.xat).at=i.value;save();toast(i.value?'Zeit gespeichert':'Zeit gelöscht');const y=window.scrollY;render();window.scrollTo(0,y)}));
+  if(rxMapOpen&&tr.rx){const f=rxFocusId;rxFocusId=null;rxDrawMap(tr,f).then(()=>{if(f){const e=$('rmap');if(e)e.scrollIntoView({block:'center'})}})}}
+function routeAction(a,b,m){const v=b.dataset.v,k=b.dataset.k;const tr=curTrip(m);const X=kk=>{tr.x=tr.x||{};return tr.x[kk]=tr.x[kk]||{}};
+  switch(a){
+    case 'rtnew':{const f=$('rtFrom').value,t=$('rtTo').value;if(!t){toast('Bitte ein Ziel wählen');return true}m.trips=m.trips||[];const id=uid();m.trips.push({id,name:'Hinfahrt',c:routeFor(f,t),x:{}});tripSel=id;routeEdit=false;save();toast('Strecke vorgeschlagen – bei Bedarf bearbeiten');return false}
+    case 'rtpick':tripSel=v;rxView=null;return false;
+    case 'rxrun':rxRun(m,tr);return true;
+    case 'rxmap':rxMapOpen=!rxMapOpen;return false;
+    case 'rxbrand':rxBrand=v;return false;
+    case 'rxfocus':rxMapOpen=true;rxFocusId=v;return false;
+    case 'rtback':{const id=uid();const x={};Object.entries(tr.x||{}).forEach(([kk,o])=>{const [p,q]=kk.split('>');if(o.p)x[xKey(q,p)]={p:o.p}});m.trips.push({id,name:'Rückfahrt',c:tr.c.slice().reverse(),x});tripSel=id;save();toast('Rückfahrt angelegt');return false}
+    case 'rtedit':routeEdit=!routeEdit;return false;
+    case 'rtup':{const i=+v;[tr.c[i-1],tr.c[i]]=[tr.c[i],tr.c[i-1]];save();return false}
+    case 'rtdn':{const i=+v;[tr.c[i+1],tr.c[i]]=[tr.c[i],tr.c[i+1]];save();return false}
+    case 'rtrm':tr.c.splice(+v,1);save();return false;
+    case 'rtadd':{const c=$('rtAdd').value;if(!c){toast('Bitte ein Land wählen');return true}if(tr.c.length>1)tr.c.splice(tr.c.length-1,0,c);else tr.c.push(c);save();return false}
+    case 'rtren':{const n=$('rtName').value.trim();if(n){tr.name=n;save();toast('Umbenannt')}return false}
+    case 'rtdel':m.trips=m.trips.filter(t=>t!==tr);tripSel=null;routeEdit=false;save();toast('Strecke gelöscht');return false;
+    case 'rtcopy':copyText(tripText(m,tr));return true;
+    case 'xsug':X(k).p=v;save();return false;
+    case 'xnow':X(k).at=nowLocal();save();toast('Grenzübertritt gespeichert: '+fmtDT(X(k).at));return false;
+    case 'xclr':X(k).at='';save();return false;
+  }
+  return null}
+
+/* ---------- ROUTEX-Tankstellen an der Strecke ---------- */
+const RX_BRANDS=['Aral','BP','Circle K','Eni','OMV','Petrom','Hellenic','Kuster'];
+const RX_COLOR={'Aral':'#1E5BC6','BP':'#2E9E3E','Circle K':'#E2231A','Eni':'#F5C400','OMV':'#3C7FB1','Petrom':'#7A2D8C','Hellenic':'#1A8BC4','Kuster':'#E87722'};
+let rxFocusId=null,rxMapOpen=false,rxBusy='',rxBrand='Alle',rxMap=null,rxMarkers={},rxView=null;
+function rxNorm(t){const s=((t.brand||'')+' '+(t.name||'')).toLowerCase();
+  if(/\baral\b/.test(s))return 'Aral';if(/circle ?k|statoil/.test(s))return 'Circle K';if(/\bomv\b/.test(s))return 'OMV';if(/\b(eni|agip)\b/.test(s))return 'Eni';
+  if(/\bpetrom\b/.test(s))return 'Petrom';if(/\bhellenic\b/.test(s))return 'Hellenic';if(/\bkuster\b/.test(s))return 'Kuster';if(/\bbp\b/.test(s))return 'BP';return null}
+const hav=(a,b)=>{const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r;const x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+function simplify(pts,tol){if(pts.length<3)return pts;const keep=new Uint8Array(pts.length);keep[0]=keep[pts.length-1]=1;const st=[[0,pts.length-1]];
+  while(st.length){const [a,b]=st.pop();let md=0,mi=-1;const [ax,ay]=pts[a],[bx,by]=pts[b];const dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy;
+    for(let i=a+1;i<b;i++){const [px,py]=pts[i];let t=L?((px-ax)*dx+(py-ay)*dy)/L:0;t=Math.max(0,Math.min(1,t));const ex=ax+t*dx-px,ey=ay+t*dy-py;const d=ex*ex+ey*ey;if(d>md){md=d;mi=i}}
+    if(mi>0&&md>tol*tol){keep[mi]=1;st.push([a,mi],[mi,b])}}
+  return pts.filter((_,i)=>keep[i])}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function fetchT(url,opt,ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms||20000);
+  try{return await fetch(url,Object.assign({},opt||{},{signal:c.signal}))}catch(e){throw new Error(e&&e.name==='AbortError'?'Zeitüberschreitung':'nicht erreichbar')}finally{clearTimeout(t)}}
+async function geocode(q){S.geoCache=S.geoCache||{};if(S.geoCache[q])return S.geoCache[q];let p=null,err='';
+  try{const r=await fetchT('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=de&q='+encodeURIComponent(q),{},15000);
+    if(r.ok){const j=await r.json();if(j.length)p=[+(+j[0].lat).toFixed(5),+(+j[0].lon).toFixed(5)]}else err='Ortssuche '+r.status;await sleep(1100)}catch(e){err='Ortssuche '+e.message}
+  if(!p){try{const r=await fetchT('https://photon.komoot.io/api/?limit=1&q='+encodeURIComponent(q),{},15000);if(r.ok){const j=await r.json();const f=(j.features||[])[0];if(f)p=[+f.geometry.coordinates[1].toFixed(5),+f.geometry.coordinates[0].toFixed(5)]}else err=err||'Ortssuche '+r.status}catch(e){err=err||'Ortssuche '+e.message}}
+  if(p){S.geoCache[q]=p;return p}if(err&&!/^Ortssuche 4/.test(err))rxLastErr=err;return null}
+let rxLastErr='';
+async function osrm(wps){const path='/route/v1/driving/'+wps.map(w=>w.p[1]+','+w.p[0]).join(';')+'?overview=full&geometries=geojson';let last='';
+  for(const base of ['https://router.project-osrm.org','https://routing.openstreetmap.de/routed-car']){try{const r=await fetchT(base+path,{},30000);if(!r.ok){last='Routenberechnung '+r.status;continue}
+    const j=await r.json();if(j.routes&&j.routes.length)return j.routes[0];last='Keine Route gefunden'}catch(e){last='Routenberechnung: '+e.message}}
+  throw new Error(last)}
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+async function overpass(q){let last='';for(const u of OVERPASS){try{const r=await fetchT(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)},70000);
+    if(r.ok)return await r.json();last='Tankstellen-Server '+r.status}catch(e){last='Tankstellen-Server: '+e.message}}throw new Error(last)}
+function segDist(p,a,b){const k=Math.cos(p[0]*Math.PI/180);const ax=(a[1]-p[1])*k,ay=a[0]-p[0],bx=(b[1]-p[1])*k,by=b[0]-p[0];const dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy;let t=L?-(ax*dx+ay*dy)/L:0;t=Math.max(0,Math.min(1,t));
+  const x=ax+t*dx,y=ay+t*dy;return {d:Math.sqrt(x*x+y*y)*111.2,t}}
+function rxProg(t){rxBusy=t;const e=$('rxProg');if(e)e.textContent=t}
+async function rxRun(m,tr){const from=($('rxFrom').value||'').trim()||'Wien',to=($('rxTo').value||'').trim(),rad=+$('rxRad').value||2000;
+  if(!to){toast('Bitte einen Zielort eingeben');return}
+  const btn=$('rxGo');if(btn)btn.disabled=true;const errEl=$('rxErr');if(errEl)errEl.hidden=true;let step='Ortssuche';rxLastErr='';
+  try{const wps=[],miss=[];
+    rxProg('1/3 Suche Orte: '+from+' …');const ps=await geocode(from+(tr.c[0]?', '+tr.c[0]:''))||await geocode(from);if(!ps)throw new Error(rxLastErr||'Startort „'+from+'“ nicht gefunden');wps.push({n:from,p:ps});
+    const bs=borders(tr);for(let i=0;i<bs.length;i++){const b=bs[i];const pt=(b.x.p||'').trim();if(!pt){miss.push(b.a+' → '+b.b);continue}
+      rxProg('1/3 Suche Grenzübergang '+(i+1)+' von '+bs.length+': '+pt+' …');const first=pt.split('/')[0].trim();
+      const p=await geocode(first+', '+b.a)||await geocode(pt)||await geocode(first);if(p)wps.push({n:pt,p});else miss.push(b.a+' → '+b.b+' ('+pt+')')}
+    rxProg('1/3 Suche Zielort: '+to+' …');const last=tr.c[tr.c.length-1]||'';const pe=await geocode(to+(last?', '+last:''))||await geocode(to);if(!pe)throw new Error(rxLastErr||'Zielort „'+to+'“ nicht gefunden');wps.push({n:to,p:pe});
+    step='Routenberechnung';rxProg('2/3 Berechne Fahrtstrecke …');const rt=await osrm(wps);
+    const full=rt.geometry.coordinates.map(c=>[c[1],c[0]]);const km=Math.round(rt.distance/1000),hrs=rt.duration/3600;
+    let line=simplify(full,0.003);if(line.length>900)line=simplify(full,0.01);line=line.map(p=>[+p[0].toFixed(5),+p[1].toFixed(5)]);
+    const cum=[0];for(let i=1;i<line.length;i++)cum.push(cum[i-1]+hav(line[i-1],line[i]));const scale=cum[cum.length-1]?km/cum[cum.length-1]:1;
+    const boxes=[];let st=0;for(let i=1;i<line.length;i++){if(cum[i]-cum[st]>=40||i===line.length-1){const seg=line.slice(st,i+1);let s=90,w=180,n=-90,e=-180;seg.forEach(p=>{s=Math.min(s,p[0]);n=Math.max(n,p[0]);w=Math.min(w,p[1]);e=Math.max(e,p[1])});
+      const pl=rad/111000+0.002,po=pl/Math.max(0.2,Math.cos((s+n)/2*Math.PI/180));boxes.push([s-pl,w-po,n+pl,e+po].map(x=>+x.toFixed(4)));st=i}}
+    step='Tankstellen-Suche';const re='^(Aral|BP|Circle K|Statoil|Eni|Agip|OMV|Petrom|Hellenic|Kuster)';const found={};const per=25;
+    for(let g=0;g<boxes.length;g+=per){const grp=boxes.slice(g,g+per);rxProg('3/3 Suche Tankstellen … '+Math.min(100,Math.round((g+grp.length)*100/boxes.length))+' %');
+      const q='[out:json][timeout:60];('+grp.map(b=>'nwr["amenity"="fuel"]["brand"~"'+re+'",i]('+b.join(',')+');nwr["amenity"="fuel"]["name"~"'+re+'",i]('+b.join(',')+');').join('')+');out center tags;';
+      const rr=await overpass(q);
+      (rr.elements||[]).forEach(e=>{const t=e.tags||{};const br=rxNorm(t);if(!br)return;const lat=e.lat!=null?e.lat:(e.center&&e.center.lat),lon=e.lon!=null?e.lon:(e.center&&e.center.lon);if(lat==null)return;
+        let bd=1e9,bi=0,bt=0;for(let n=0;n<line.length-1;n++){const r=segDist([lat,lon],line[n],line[n+1]);if(r.d<bd){bd=r.d;bi=n;bt=r.t}}
+        if(bd*1000>rad)return;const kmAt=(cum[bi]+(cum[bi+1]-cum[bi])*bt)*scale;
+        found[e.type+e.id]={id:e.type+e.id,b:br,n:t.name||br,a:[t['addr:street']?(t['addr:street']+(t['addr:housenumber']?' '+t['addr:housenumber']:'')):'',t['addr:postcode']||'',t['addr:city']||t['addr:place']||''].filter(Boolean).join(' '),
+          lat:+(+lat).toFixed(5),lon:+(+lon).toFixed(5),km:Math.round(kmAt),off:+bd.toFixed(1),oh:t.opening_hours||'',hgv:t.hgv==='yes'}})}
+    tr.rx={from,to,rad,at:nowLocal(),km,h:+hrs.toFixed(1),line,wp:wps.map(w=>({n:w.n,p:w.p})),miss,st:Object.values(found).sort((a,b)=>a.km-b.km)};
+    rxProg('');save();toast(tr.rx.st.length+' Tankstellen gefunden');rxMapOpen=true;const y=window.scrollY;render();window.scrollTo(0,y)}
+  catch(e){rxProg('');save();const el=$('rxErr');if(el){el.innerHTML='<b>Fehler bei: '+esc(step)+'</b><br>'+esc(e&&e.message||e)+(navigator.onLine?'<br>Die freien Kartendienste sind manchmal überlastet. Bitte in ein paar Minuten erneut versuchen. Bereits gefundene Orte werden gespeichert, der nächste Versuch geht schneller.':'<br>Keine Internetverbindung.');el.hidden=false}if(btn)btn.disabled=false}}
+const navG=s=>`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
+const navA=s=>`https://maps.apple.com/?daddr=${s.lat},${s.lon}&dirflg=d`;
+function rxRouteLink(rx){const w=rx.wp||[];if(w.length<2)return '';const mid=w.slice(1,-1).slice(0,8).map(x=>x.p.join(',')).join('|');
+  return `https://www.google.com/maps/dir/?api=1&origin=${w[0].p.join(',')}&destination=${w[w.length-1].p.join(',')}${mid?'&waypoints='+encodeURIComponent(mid):''}&travelmode=driving`}
+function rxHTML(m,tr){const rx=tr.rx;const last=tr.c[tr.c.length-1]||'';const dCity=((m.dest||[]).find(d=>d.country===last)||{}).city||(GEO[last]||[])[0]||'';
+  let h=`<div class="sec" id="rxSec"><span class="lbl">⛽ ROUTEX-Tankstellen an der Strecke</span>
+    <p class="status" style="margin:0 0 10px">Sucht Tankstellen der ROUTEX-Marken Aral, bp, Circle K, Eni/Agip und OMV sowie die Partner Petrom, Hellenic und Kuster entlang der berechneten Route. Grundlage sind die Grenzübergänge oben, deshalb diese möglichst eintragen. Ob die ROUTEX-Karte an der jeweiligen Station angenommen wird, bitte im offiziellen Stationsfinder prüfen.</p>
+    <div class="grid2"><div><label class="lbl" for="rxFrom">Startort</label><input class="field" id="rxFrom" maxlength="80" value="${esc(rx&&rx.from||'Wien')}"></div>
+      <div><label class="lbl" for="rxTo">Zielort</label><input class="field" id="rxTo" maxlength="80" value="${esc(rx&&rx.to||dCity)}"></div></div>
+    <div class="grid2" style="margin-top:10px"><div><label class="lbl" for="rxRad">Abstand zur Strecke</label><select class="field" id="rxRad">${[[1000,'bis 1 km'],[2000,'bis 2 km'],[5000,'bis 5 km']].map(([v,t])=>`<option value="${v}"${(rx?rx.rad:2000)===v?' selected':''}>${t}</option>`).join('')}</select></div><div></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn solid" type="button" id="rxGo" data-a="rxrun" ${rxBusy?'disabled':''}>${rx?'Neu berechnen':'Strecke berechnen und Tankstellen suchen'}</button></div>
+    <p class="status" id="rxProg" aria-live="polite">${esc(rxBusy)}</p><p class="err" id="rxErr" hidden></p>`;
+  if(rx){const list=rx.st.filter(s=>rxBrand==='Alle'||s.b===rxBrand);const cnt=b=>rx.st.filter(s=>s.b===b).length;
+    h+=`<p style="margin:10px 0 0;color:var(--ftx)">Strecke ca. <b style="color:var(--ac);font-weight:400">${rx.km} km</b> · ca. ${Math.floor(rx.h)} h ${Math.round((rx.h%1)*60)} min Fahrzeit · <b style="color:var(--ac);font-weight:400">${rx.st.length} Tankstellen</b></p>
+      <p class="status" style="margin-top:4px">Berechnet am ${esc(fmtDT(rx.at))}${rx.miss&&rx.miss.length?' · <b>Ohne Grenzübergang berechnet: '+esc(rx.miss.join(', '))+'</b>':''}</p>
+      <div class="row" style="margin-top:10px"><button class="btn" type="button" data-a="rxmap">${rxMapOpen?'Karte ausblenden':'🗺 Karte anzeigen'}</button><a class="btn lnk" href="${esc(rxRouteLink(rx))}" target="_blank" rel="noopener">Route in Google Maps</a><a class="btn lnk" href="https://bpplusmaps.bp.com/" target="_blank" rel="noopener">ROUTEX-Stationsfinder</a></div>
+      ${rxMapOpen?`<div id="rmap" class="rmap" role="region" aria-label="Karte der Strecke mit Tankstellen"><p class="status" style="padding:12px">Karte wird geladen …</p></div>`:''}
+      <span class="lbl" style="margin-top:14px">Marke</span><div class="row">${['Alle'].concat(RX_BRANDS.filter(cnt)).map(b=>`<button class="chip mini${rxBrand===b?' on':''}" type="button" data-a="rxbrand" data-v="${b}" aria-pressed="${rxBrand===b}">${b==='Alle'?'Alle '+rx.st.length:'<span class="bdot" style="background:'+RX_COLOR[b]+'"></span>'+b+' '+cnt(b)}</button>`).join('')}</div>
+      <div class="rxlist">${list.map(s=>`<div class="rxs" id="rx_${s.id}"><div class="rxh"><span class="km">km ${s.km}</span><span class="bdot" style="background:${RX_COLOR[s.b]}"></span><b>${esc(s.b)}</b>${s.hgv?' <span class="pers">LKW</span>':''}${s.off!=null?'<span class="off">'+String(s.off).replace('.',',')+' km neben Route</span>':''}</div>
+        <p class="rxn">${esc(s.n)}${s.a?' · '+esc(s.a):''}</p>${s.oh?`<p class="status" style="margin:2px 0 0">Öffnungszeiten: ${esc(s.oh)}</p>`:''}
+        <div class="row" style="margin-top:8px"><a class="btn lnk sm" href="${navG(s)}" target="_blank" rel="noopener">Navigation Google</a><a class="btn lnk sm" href="${navA(s)}" target="_blank" rel="noopener">Apple Karten</a><button class="btn sm" type="button" data-a="rxfocus" data-v="${s.id}">Auf Karte</button></div></div>`).join('')||'<p class="status">Keine Tankstellen dieser Marke an der Strecke.</p>'}</div>`}
+  return h+`<p class="status" style="margin-top:12px">Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:var(--lbl)">OpenStreetMap-Mitwirkende</a> · Route: OSRM</p></div>`}
+function loadCss(href){return new Promise((res,rej)=>{if(document.querySelector('link[href="'+href+'"]'))return res();const l=document.createElement('link');l.rel='stylesheet';l.href=href;l.onload=res;l.onerror=rej;document.head.appendChild(l)})}
+async function rxDrawMap(tr,focusId){const el=$('rmap');if(!el||!tr.rx)return;
+  try{if(!window.L){await loadCss('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css');await loadScript('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js')}}
+  catch(e){el.innerHTML='<p class="status" style="padding:12px">Karte kann ohne Internetverbindung nicht geladen werden. Die Navigations-Links funktionieren trotzdem.</p>';return}
+  if(!$('rmap'))return;el.innerHTML='';const L=window.L;const rx=tr.rx;
+  rxMap=L.map(el,{zoomControl:true});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(rxMap);
+  const pl=L.polyline(rx.line,{color:'#C42B1C',weight:4,opacity:.85}).addTo(rxMap);
+  (rx.wp||[]).forEach((w,i)=>L.circleMarker(w.p,{radius:7,color:'#000',weight:2,fillColor:'#fff',fillOpacity:1}).addTo(rxMap).bindPopup('<b>'+esc(i===0?'Start: ':i===rx.wp.length-1?'Ziel: ':'Grenze: ')+esc(w.n)+'</b>'));
+  rxMarkers={};rx.st.filter(s=>rxBrand==='Alle'||s.b===rxBrand).forEach(s=>{rxMarkers[s.id]=L.circleMarker([s.lat,s.lon],{radius:7,color:'#111',weight:1,fillColor:RX_COLOR[s.b]||'#888',fillOpacity:.95}).addTo(rxMap)
+    .bindPopup(`<b>${esc(s.b)}</b> · km ${s.km}<br>${esc(s.n)}${s.a?'<br>'+esc(s.a):''}<br><a href="${navG(s)}" target="_blank" rel="noopener">Navigation Google</a> · <a href="${navA(s)}" target="_blank" rel="noopener">Apple Karten</a>`)});
+  if(focusId&&rxMarkers[focusId]){rxMap.setView(rxMarkers[focusId].getLatLng(),14);rxMarkers[focusId].openPopup()}else if(rxView)rxMap.setView(rxView.c,rxView.z);else rxMap.fitBounds(pl.getBounds(),{padding:[20,20]});
+  rxMap.on('moveend',()=>{rxView={c:rxMap.getCenter(),z:rxMap.getZoom()}})}
+
+/* ---------- ÜBERSICHT ---------- */
+function viewUebersicht(){const m=curM();if(!m){$('view').innerHTML=noMission();return}
+  const p=prog(m),ot=openTodos(m),od=overdue(m);
+  const cats=groupsOf(m,allIt(m)).map(g=>{const ga=allIt(m).filter(i=>i.cat===g.c&&i.st!=='nb');const gp=ga.filter(i=>i.st==='gepackt').length;return {c:g.c,n:ga.length,p:gp}}).filter(x=>x.n);
+  const col=k=>{const its=allIt(m).filter(i=>i.st===k);const s=STK[k];
+    return `<div class="bcol bc-${k}"><span class="lbl">${s.i} ${esc(s.t)} (${its.length})</span>${its.map(i=>`<button class="bitem" type="button" data-a="bnext" data-v="${i.id}" title="Antippen: weiter zu ${esc(STK[NEXT[k]].t)}">${+i.qty>1?esc(i.qty)+'× ':''}${esc(i.name)}<small>${esc(i.cat)}${i.sub?' · '+esc(i.sub):''}</small></button>`).join('')||'<p class="status" style="margin:0">–</p>'}</div>`};
+  $('view').innerHTML=mSel()+`<div class="sec" style="padding-top:6px"><div class="kpis">
+      <div class="kpi"><span class="lbl">Eingepackt</span><div class="v">${p.p}<span style="font-size:15px;color:var(--lbl)"> / ${p.n}</span></div></div>
+      <div class="kpi"><span class="lbl">Zu besorgen</span><div class="v${cnt(m,'besorgen')?' warn':''}">${cnt(m,'besorgen')}</div></div>
+      <div class="kpi"><span class="lbl">Besorgt / Abgeholt</span><div class="v">${cnt(m,'besorgt')}</div></div>
+      <div class="kpi"><span class="lbl">Offen</span><div class="v">${cnt(m,'offen')}</div></div>
+      <div class="kpi"><span class="lbl">To-dos offen</span><div class="v${od.length?' warn':''}">${ot.length}${teilTodos(m).length||od.length?` <span style="font-size:13px">(${[teilTodos(m).length?teilTodos(m).length+' teilw.':'',od.length?od.length+' überfällig':''].filter(Boolean).join(', ')})</span>`:''}</div></div>
+      <div class="kpi"><span class="lbl">Abreise</span><div class="v" style="font-size:17px">${m.from?esc(when(m)):'–'}</div></div></div>
+    <div style="margin-top:14px">${progBar(m)}</div></div>
+  ${cats.length?`<div class="sec"><span class="lbl">Fortschritt nach Kategorie</span><div class="bars">${cats.map(c=>`<div class="bar"><div class="t"><span>${esc(c.c)}</span><span>${c.p} / ${c.n}</span></div><div class="track"><div class="fill" style="width:${c.n?Math.round(c.p*100/c.n):0}%"></div></div></div>`).join('')}</div></div>`:''}
+  <div class="sec"><span class="lbl">Status-Board · antippen = nächster Status</span><div class="board">${['offen','besorgen','besorgt','gepackt'].map(col).join('')}</div></div>
+  <div class="sec"><span class="lbl">Weitergeben und drucken</span><div class="row"><button class="btn solid" type="button" data-a="pdf">Packliste als PDF</button><button class="btn" type="button" data-a="copybuy">Einkaufsliste kopieren</button><button class="btn" type="button" data-a="copyall">Packliste als Text kopieren</button></div>
+    <textarea class="field" id="msgBox" hidden readonly style="margin-top:10px"></textarea><p class="err" id="pdfErr" hidden></p></div>
+  <p class="status" id="syncState"></p>`;setStatus()}
+function listText(m,keys){const lines=[];groupsOf(m,allIt(m).filter(i=>keys.includes(i.st))).forEach(g=>{lines.push(g.c.toUpperCase()+':');g.subs.forEach(s=>s.items.forEach(i=>lines.push('• '+(+i.qty>1?i.qty+'× ':'')+i.name+(s.s?' ('+s.s+')':'')+(keys.length>1?' – '+STK[i.st].t:''))))});return lines}
+async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Kopiert – in WhatsApp, SMS oder E-Mail einfügen')}catch(e){const b=$('msgBox');b.hidden=false;b.value=t;b.select();toast('Text markiert – bitte kopieren')}}
+
+/* ---------- PDF ---------- */
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+async function ensurePdf(){if(!window.jspdf)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  if(!window.jspdf.jsPDF.API.autoTable)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js')}
+const PDFMAP={'ı':'i','İ':'I','ł':'l','Ł':'L','đ':'d','Đ':'D','ș':'s','Ș':'S','ț':'t','Ț':'T','→':'->','ʻ':"'"};
+const pdfTxt=v=>String(v==null?'':v).replace(/[–—]/g,'-').replace(/…/g,'...').replace(/[“”„]/g,'"').replace(/[‘’]/g,"'").replace(/[^\x00-\xFF]/g,ch=>{if(PDFMAP[ch])return PDFMAP[ch];const b=ch.normalize('NFD').replace(/[\u0300-\u036f]/g,'');return /^[\x00-\xFF]+$/.test(b)?b:'?'});
+async function saveFile(name,data,mime){let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(e){}
+  if(dl){await dl.save({filename:name,data});return}
+  const b=data instanceof Blob?data:new Blob([data],{type:mime});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000)}
+async function packPdf(m){const err=$('pdfErr'),btn=document.querySelector('[data-a="pdf"]');err.hidden=true;const fail=t=>{err.textContent=t;err.hidden=false;btn.disabled=false;btn.textContent='Packliste als PDF'};
+  btn.disabled=true;btn.textContent='PDF wird erstellt …';
+  try{await ensurePdf()}catch(e){return fail('Die PDF-Funktion konnte nicht geladen werden. Internetverbindung prüfen und erneut versuchen.')}
+  try{const doc=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4'});const W=doc.internal.pageSize.getWidth(),Hh=doc.internal.pageSize.getHeight();const p=prog(m);
+    doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(pdfTxt((S.title||'Einsatz-Checkliste').toUpperCase()),14,18);doc.setFontSize(14);doc.text(pdfTxt(m.name),14,27);
+    doc.setFont('helvetica','normal');doc.setFontSize(10);
+    [ 'Destination: '+destTxt(m),'Zeitraum: '+(m.from?fmtD(m.from)+(m.to?' - '+fmtD(m.to):''):'-'),'Name: '+(S.name||'-')+'   Einheit: '+(S.unit||'-'),m.note?'Notiz: '+m.note.slice(0,110):''].filter(Boolean).forEach((t,i)=>doc.text(pdfTxt(t),14,35+i*5));
+    doc.text(pdfTxt('Stand '+fmtD(today())),W-14,18,{align:'right'});doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('EINGEPACKT',W-14,28,{align:'right'});doc.setFontSize(20);doc.text(p.p+' / '+p.n,W-14,37,{align:'right'});
+    doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(pdfTxt('Zu besorgen: '+cnt(m,'besorgen')+'   Besorgt: '+cnt(m,'besorgt')+'   Offen: '+cnt(m,'offen')),W-14,44,{align:'right'});
+    const rows=[];const kind=[];groupsOf(m,allIt(m)).forEach(g=>g.subs.forEach(s=>s.items.forEach(i=>{rows.push([g.c+(s.s?' / '+s.s:''),i.name+((m.pitems||[]).includes(i)?' (persönlich)':''),String(i.qty||1),i.serial||'',STK[i.st].t,i.note||'','']);kind.push(i.st)})));
+    const FILL={offen:null,besorgen:[246,200,194],besorgt:[250,228,180],gepackt:[205,235,208],nb:[230,230,226]};
+    doc.autoTable({startY:58,head:[['Kategorie','Gegenstand','Anz.','Seriennr.','Status','Bemerkung','Kontr.'].map(pdfTxt)],body:rows.map(r=>r.map(pdfTxt)),theme:'grid',margin:{left:14,right:14,bottom:16},
+      styles:{font:'helvetica',fontSize:8.5,cellPadding:1.8,lineColor:[150,150,140],lineWidth:0.1,textColor:[20,20,20],valign:'top'},headStyles:{fillColor:[59,63,43],textColor:[240,236,220],fontStyle:'bold'},
+      columnStyles:{0:{cellWidth:32},2:{cellWidth:11,halign:'right'},4:{cellWidth:27},6:{cellWidth:13}},didParseCell:d=>{if(d.section==='body'&&d.column.index===4){const f=FILL[kind[d.row.index]];if(f)d.cell.styles.fillColor=f}}});
+    const ord={offen:0,teil:1,erledigt:2};const td=(m.todos||[]).slice().sort((a,b)=>(ord[tst(a)]-ord[tst(b)])||(a.due||'9999').localeCompare(b.due||'9999'));
+    if(td.length){let y=doc.lastAutoTable.finalY+10;if(y>Hh-40){doc.addPage();y=20}doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('TO-DOS',14,y);
+      doc.autoTable({startY:y+3,head:[['Aufgabe','Fällig','Status','Notiz'].map(pdfTxt)],body:td.map(x=>[x.text,x.due?fmtD(x.due):'',TST.find(q=>q.k===tst(x)).t+(tst(x)==='erledigt'&&x.doneAt?' '+fmtD(x.doneAt):''),x.note||''].map(pdfTxt)),theme:'grid',margin:{left:14,right:14,bottom:16},
+        styles:{font:'helvetica',fontSize:8.5,cellPadding:1.8,lineColor:[150,150,140],lineWidth:0.1,textColor:[20,20,20],valign:'top'},headStyles:{fillColor:[59,63,43],textColor:[240,236,220],fontStyle:'bold'},columnStyles:{0:{cellWidth:55},1:{cellWidth:22},2:{cellWidth:30}},
+        didParseCell:d=>{if(d.section==='body'&&d.column.index===2){const k=tst(td[d.row.index]);const f={teil:[250,228,180],erledigt:[205,235,208]}[k];if(f)d.cell.styles.fillColor=f}}})}
+    (m.trips||[]).forEach(tr=>{const bs=borders(tr);if(!bs.length)return;let y=doc.lastAutoTable.finalY+10;if(y>Hh-40){doc.addPage();y=20}
+      doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(pdfTxt('FAHRTSTRECKE '+tr.name.toUpperCase()),14,y);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(pdfTxt(tr.c.join(' -> ')),14,y+5);
+      doc.autoTable({startY:y+8,head:[['Grenze','Grenzübergang','Passiert','Notiz'].map(pdfTxt)],body:bs.map(b=>[b.a+' -> '+b.b,b.x.p||'',b.x.at?fmtDT(b.x.at):'offen',b.x.n||''].map(pdfTxt)),theme:'grid',margin:{left:14,right:14,bottom:16},
+        styles:{font:'helvetica',fontSize:8.5,cellPadding:1.8,lineColor:[150,150,140],lineWidth:0.1,textColor:[20,20,20],valign:'top'},headStyles:{fillColor:[59,63,43],textColor:[240,236,220],fontStyle:'bold'},columnStyles:{0:{cellWidth:48},2:{cellWidth:34}},
+        didParseCell:d=>{if(d.section==='body'&&d.column.index===2&&bs[d.row.index].x.at)d.cell.styles.fillColor=[205,235,208]}})});
+    const n=doc.internal.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(90,90,90);doc.text(pdfTxt('Packliste '+m.name),14,Hh-8);doc.text('Seite '+i+' von '+n,W-14,Hh-8,{align:'right'});doc.setTextColor(0,0,0)}
+    await saveFile('Packliste_'+m.name.replace(/[^A-Za-z0-9._-]+/g,'_')+'_'+today()+'.pdf',doc.output('blob'),'application/pdf');toast('PDF bereit')}
+  catch(e){if(!(e&&e.code==='declined'))return fail('PDF konnte nicht erstellt werden. Bitte erneut versuchen.')}
+  btn.disabled=false;btn.textContent='Packliste als PDF'}
+
+/* ---------- Sicherung ---------- */
+async function importBackup(e){const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;const el=$('expErr');
+  try{const j=JSON.parse(await f.text());const d=j.daten;if(!d||!Array.isArray(d.missions))throw 0;const before=(S.missions||[]).length;mergeAll(S,d);save();toast(((S.missions||[]).length-before)+' Einsätze eingelesen');render()}
+  catch(x){el.textContent='Die Datei ist keine gültige Sicherung dieser App.';el.hidden=false}}
+
+/* ---------- Aktionen ---------- */
+function doAdd(key,v){v=(v||'').trim();if(!v){toast('Bitte eine Bezeichnung eingeben');return}const m=curM();
+  if(key==='cat'){if(!catObj(v))S.catalog.push({id:uid(),name:v,subs:[{id:uid(),name:'',items:[]}]});addCat=v;addSub=''}
+  else if(key==='sub'){const c=catObj(addCat);if(!c)return;if(!subObj(addCat,v))c.subs.push({id:uid(),name:v,items:[]});addSub=v}
+  else if(key==='item'){const so=subObj(addCat,addSub);if(!so)return;const qty=Math.max(1,+(($('addQty')||{}).value)||1),desc=((($('addDesc')||{}).value)||'').trim();
+    let it=so.items.find(x=>x.name===v);if(!it){it={id:uid(),name:v,qty,desc};so.items.push(it)}
+    if(m&&!PL(m).some(i=>i.cat===addCat&&i.sub===addSub&&i.name===v))PL(m).push(newItem(addCat,addSub,v,{qty,note:desc}));toast(v+' hinzugefügt')}
+  else if(key==='todo'){if(!todoL().includes(v))S.todoList.push(v);if(m&&!m.todos.some(x=>x.text===v))m.todos.push({id:uid(),text:v,due:'',done:false})}
+  adderOpen=null;save();render()}
+function doRemove(){const key=rmMode.key,sel=rmMode.sel;
+  if(key==='cat')S.catalog=S.catalog.filter(c=>!sel.includes(c.name));
+  else if(key==='sub'){const c=catObj(addCat);if(c)c.subs=c.subs.filter(x=>!sel.includes(x.name))}
+  else if(key==='item'){const so=subObj(addCat,addSub);if(so)so.items=so.items.filter(x=>!sel.includes(x.name))}
+  else if(key==='todo')S.todoList=S.todoList.filter(x=>!sel.includes(x));
+  toast(sel.length+' aus der Auswahl entfernt');rmMode={key:null,sel:[]};save();render()}
+function renameEverywhere(fn){(S.missions||[]).forEach(m=>allIt(m).forEach(fn));(S.templates||[]).forEach(t=>(t.items||[]).forEach(fn))}
+function doEdit(){const key=edMode.key,old=edMode.v,nv=(($('edName')||{}).value||'').trim();const err=t=>{const e=$('edErr');if(e){e.textContent=t;e.hidden=false}};
+  if(!nv&&!(key==='sub'&&old===''))return err('Bitte eine Bezeichnung eingeben.');
+  if(key==='cat'){if(nv!==old&&catObj(nv))return err('Diese Kategorie gibt es schon.');catObj(old).name=nv;renameEverywhere(i=>{if(i.cat===old)i.cat=nv});if(addCat===old)addCat=nv}
+  else if(key==='sub'){if(nv!==old&&subObj(addCat,nv))return err('Diese Untergruppe gibt es schon.');subObj(addCat,old).name=nv;renameEverywhere(i=>{if(i.cat===addCat&&(i.sub||'')===old)i.sub=nv});if(addSub===old)addSub=nv}
+  else if(key==='item'){if(nv!==old&&itemObj(addCat,addSub,nv))return err('Diesen Gegenstand gibt es hier schon.');const it=itemObj(addCat,addSub,old);
+    it.name=nv;it.qty=Math.max(1,+(($('edQty')||{}).value)||1);it.desc=((($('edDesc')||{}).value)||'').trim();
+    renameEverywhere(i=>{if(i.cat===addCat&&(i.sub||'')===addSub&&i.name===old)i.name=nv})}
+  else if(key==='todo'){if(nv!==old&&todoL().includes(nv))return err('Diesen Vorschlag gibt es schon.');S.todoList=S.todoList.map(x=>x===old?nv:x);(S.missions||[]).forEach(m=>(m.todos||[]).forEach(t=>{if(t.text===old)t.text=nv}));(S.templates||[]).forEach(t=>{t.todos=(t.todos||[]).map(x=>x===old?nv:x)})}
+  edMode={key:key,v:null};save();toast('Geändert');render()}
+$('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,v=b.dataset.v;const m=curM();
+  if(view==='einsaetze'&&mForm)readForm();
+  const y=window.scrollY,keep=()=>{render();window.scrollTo(0,y)};
+  if(a==='todotab'){todoTab=v;routeEdit=false;render();return}
+  if(view==='todo'&&m&&(a.startsWith('rt')||a.startsWith('rx')||a==='xsug'||a==='xnow'||a==='xclr')){const r=routeAction(a,b,m);if(r===false)keep();return}
+  switch(a){
+    case 'newm':mForm=formFrom(null);confirmDel=false;if(view!=='einsaetze')location.hash='einsaetze';else{render();window.scrollTo(0,0)}break;
+    case 'editm':mForm=formFrom(S.missions.find(x=>x.id===v));confirmDel=false;shConfirm=false;render();window.scrollTo(0,0);break;
+    case 'openm':S.cur=v;save();location.hash='packliste';break;
+    case 'pickm':S.cur=v;openItem=null;save();keep();break;
+    case 'togclosed':showClosed=!showClosed;keep();break;
+    case 'deltpl':S.templates=(S.templates||[]).filter(t=>t.id!==v);save();toast('Vorlage gelöscht');keep();break;
+    case 'expjson':saveFile('Einsatz-Checkliste_Sicherung_'+today()+'.json',JSON.stringify({exportiert:new Date().toISOString(),app:'Einsatz-Checkliste',daten:S},null,1),'application/json');break;
+    case 'impjson':$('impFile').click();break;
+    case 'drm':mForm.dest.splice(+v,1);keep();break;
+    case 'dadd':addDest();break;
+    case 'dtop':{const c=mForm.c;S.topList=topL().includes(c)?S.topList.filter(x=>x!==c):topL().concat([c]);save();keep();break}
+    case 'fsave':saveForm();break;
+    case 'fcancel':mForm=null;render();window.scrollTo(0,0);break;
+    case 'fastpl':{const mm=S.missions.find(x=>x.id===mForm.id);const n=($('fTpl').value||'').trim()||mm.name;S.templates=(S.templates||[]).concat([{id:uid(),name:n,items:mm.items.map(i=>({cat:i.cat,sub:i.sub,name:i.name,qty:i.qty,note:i.note})),todos:mm.todos.map(x=>x.text)}]);save();toast('Vorlage „'+n+'“ gespeichert');break}
+    case 'fclose':{const mm=S.missions.find(x=>x.id===mForm.id);mm.closed=!mm.closed;mForm=null;save();toast(mm.closed?'Einsatz abgeschlossen':'Einsatz wieder aktiv');render();break}
+    case 'fdel':confirmDel=true;keep();break;
+    case 'fdelno':confirmDel=false;keep();break;
+    case 'fdelgo':{const mm=S.missions.find(x=>x.id===mForm.id);if(mm&&mm.shared&&!mm.shared.lost&&SES){shLeave(mm).then(ok=>{if(!ok)return;S.missions=S.missions.filter(x=>x!==mm);if(S.cur===mm.id)S.cur=null;mForm=null;confirmDel=false;save(true);toast('Einsatz gelöscht');render()});break}}
+    S.missions=S.missions.filter(x=>x.id!==mForm.id);if(S.cur===mForm.id)S.cur=null;mForm=null;confirmDel=false;save();toast('Einsatz gelöscht');render();break;
+    case 'filt':fStatus=v;keep();break;
+    case 'setst':{const i=findIt(m,v);i.st=b.dataset.s;save();keep();break}
+    case 'iopen':openItem=openItem===v?null:v;keep();break;
+    case 'irm':{const i=findIt(m,v);m.items=(m.items||[]).filter(x=>x.id!==v);m.pitems=(m.pitems||[]).filter(x=>x.id!==v);openItem=null;save();toast((i?i.name:'Gegenstand')+' aus der Liste entfernt');keep();break}
+    case 'addtog':addOpen=!addOpen;adderOpen=null;rmMode={key:null,sel:[]};render();if(addOpen){const p=document.querySelector('.addpanel');if(p)p.scrollIntoView({block:'start'})}break;
+    case 'tmadd':{const n=($('fTeam').value||'').trim();if(!n){$('fTeam').focus();return}if(!mForm.team.some(t=>t.name===n))mForm.team.push({id:uid(),name:n});keep();setTimeout(()=>{try{$('fTeam').focus()}catch(e){}},30);break}
+    case 'tmrm':mForm.team.splice(+v,1);keep();break;
+    case 'jointog':joinOpen=!joinOpen;keep();if(joinOpen)setTimeout(()=>{try{$('jCode').focus()}catch(e){}},30);break;
+    case 'shjoin':shJoin();break;
+    case 'shshare':{const mm=S.missions.find(x=>x.id===mForm.id);b.disabled=true;shShare(mm);break}
+    case 'shinv':{const mm=S.missions.find(x=>x.id===mForm.id);copyText(inviteText(mm));break}
+    case 'shsync':{const mm=S.missions.find(x=>x.id===mForm.id);b.disabled=true;shSync(mm).then(()=>{save(true);mForm=formFrom(mm);toast('Abgeglichen');keep()}).catch(e=>{toast(shErr(e));b.disabled=false});break}
+    case 'shend':shConfirm=true;keep();break;
+    case 'shendno':shConfirm=false;keep();break;
+    case 'shendgo':{const mm=S.missions.find(x=>x.id===mForm.id);shLeave(mm).then(ok=>{if(!ok)return;shConfirm=false;
+      if(mm.shared.owner){mm.shared=null;mm._base=null;mm.members=[];toast('Freigabe beendet')}else{S.missions=S.missions.filter(x=>x!==mm);if(S.cur===mm.id)S.cur=null;mForm=null;toast('Einsatz verlassen')}save(true);render()});break}
+    case 'packfor':packFor=v;openItem=null;adderOpen=null;keep();break;
+    case 'catedit':catEdit=!catEdit;adderOpen=null;rmMode={key:null,sel:[]};edMode={key:null,v:null};keep();break;
+    case 'acc':{const i=accOpen.indexOf(v);if(i>=0)accOpen.splice(i,1);else accOpen.push(v);keep();break}
+    case 'accadd':{const [c,sb]=v.split('\u0001');if(adderOpen==='item'&&addCat===c&&addSub===sb)adderOpen=null;else{addCat=c;addSub=sb;adderOpen='item'}keep();bindAdder();break}
+    case 'accall':{const [c,sb]=v.split('\u0001');const L=PL(m);itemsOf(c,sb).forEach(n=>{if(!L.some(i=>i.cat===c&&i.sub===sb&&i.name===n))L.push(catItem(c,sb,n))});save();toast('Alle angehakt');keep();break}
+    case 'pcat':addCat=v;addSub=null;adderOpen=null;if(edMode.key!=='cat')edMode={key:null,v:null};keep();break;
+    case 'psub':addSub=v;adderOpen=null;if(edMode.key==='item')edMode={key:null,v:null};keep();break;
+    case 'pitem':{const L=PL(m);const ex=L.find(i=>i.cat===addCat&&i.sub===addSub&&i.name===v);if(ex)m[LK()]=L.filter(i=>i!==ex);else L.push(catItem(addCat,addSub,v));save();keep();break}
+    case 'pall':itemsOf(addCat,addSub).forEach(n=>{if(!PL(m).some(i=>i.cat===addCat&&i.sub===addSub&&i.name===n))PL(m).push(catItem(addCat,addSub,n))});save();toast('Hinzugefügt');keep();break;
+    case 'addopen':adderOpen=adderOpen===b.dataset.k?null:b.dataset.k;rmMode={key:null,sel:[]};edMode={key:null,v:null};keep();bindAdder();break;
+    case 'addok':doAdd(b.dataset.k,($('addIn')||{}).value);window.scrollTo(0,y);break;
+    case 'rmstart':rmMode={key:b.dataset.k,sel:[]};edMode={key:null,v:null};adderOpen=null;keep();break;
+    case 'edstart':edMode={key:b.dataset.k,v:null};rmMode={key:null,sel:[]};adderOpen=null;keep();break;
+    case 'edpick':edMode.v=edMode.v===v?null:v;keep();if(edMode.v!==null&&$('edName'))$('edName').focus();break;
+    case 'edend':edMode={key:null,v:null};keep();break;
+    case 'edsave':doEdit();window.scrollTo(0,y);break;
+    case 'inm':break;
+    case 'tdedit':tdEdit=tdEdit===v?null:v;keep();if(tdEdit&&$('tdEd'))$('tdEd').focus();break;
+    case 'tdedsave':{const t=m.todos.find(x=>x.id===v);const nv=$('tdEd').value.trim();if(nv){t.text=nv;t.due=$('tdEdDue').value;t.note=$('tdEdNote').value.trim();t.who=$('tdEdWho').value}tdEdit=null;save();toast('Gespeichert');keep();break}
+    case 'tplren':tplEdit=tplEdit===v?null:v;keep();break;
+    case 'tplsave':{const t=S.templates.find(x=>x.id===v);const nv=$('tplEd').value.trim();if(nv)t.name=nv;tplEdit=null;save();toast('Vorlage umbenannt');keep();break}
+    case 'rmsel':{const i=rmMode.sel.indexOf(v);if(i>=0)rmMode.sel.splice(i,1);else rmMode.sel.push(v);keep();break}
+    case 'rmno':rmMode={key:null,sel:[]};keep();break;
+    case 'rmgo':doRemove();window.scrollTo(0,y);break;
+    case 'tdadd':{const t=$('tdText').value.trim();if(!t){$('tdText').focus();toast('Bitte eine Aufgabe eingeben');return}m.todos.push({id:uid(),text:t,due:$('tdDue').value,note:$('tdNote').value.trim(),who:$('tdWho').value,st:'offen',done:false});save();toast('Aufgabe hinzugefügt');keep();break}
+    case 'tdsug':{const ex=m.todos.find(x=>x.text===v);if(ex){if(tst(ex)==='offen'&&!ex.note)m.todos=m.todos.filter(x=>x!==ex)}else m.todos.push({id:uid(),text:v,due:'',done:false});save();keep();break}
+    case 'tdst':{const t=m.todos.find(x=>x.id===v);setTst(t,b.dataset.s);save();toast(t.text+' → '+TST.find(x=>x.k===b.dataset.s).t);keep();break}
+    case 'tdrm':m.todos=m.todos.filter(x=>x.id!==v);save();keep();break;
+    case 'bnext':{const i=findIt(m,v);i.st=NEXT[i.st];save();toast(i.name+' → '+STK[i.st].t);keep();break}
+    case 'pdf':packPdf(m);break;
+    case 'copybuy':{const l=listText(m,['besorgen','offen']);copyText(l.length?'Noch zu besorgen / offen – '+m.name+(S.name?' ('+S.name+')':'')+':\n'+l.join('\n'):'Nichts mehr zu besorgen.');break}
+    case 'copyall':copyText('Packliste '+m.name+' – '+destTxt(m)+(m.from?' ('+fmtD(m.from)+(m.to?' – '+fmtD(m.to):'')+')':'')+':\n'+listText(m,['offen','besorgen','besorgt','gepackt']).join('\n'));break;
+  }});
+
+/* ---------- Router ---------- */
+const VIEWS={einsaetze:viewEinsaetze,packliste:viewPackliste,todo:viewTodo,uebersicht:viewUebersicht};
+function render(){if(ensureCatalog())LS.set('ck_data',S);VIEWS[view]();const m=curM();document.querySelectorAll('nav.bottom a').forEach(a=>{if(a.dataset.v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  const tb=document.querySelector('nav.bottom a[data-v="todo"]');if(tb)tb.classList.toggle('alert',!!(m&&overdue(m).length))}
+function refresh(){if(view==='einsaetze'&&mForm)return;const y=window.scrollY;const ae=document.activeElement;if(ae&&ae.tagName==='INPUT'&&ae.id==='tdText')return;render();window.scrollTo(0,y)}
+function route(){const h=(location.hash||'').slice(1);const v=VIEWS[h]?h:((S.missions||[]).length?'packliste':'einsaetze');if(v!=='einsaetze')mForm=mForm;view=v;adderOpen=null;rmMode={key:null,sel:[]};edMode={key:null,v:null};tdEdit=null;render();window.scrollTo(0,0)}
+window.addEventListener('hashchange',route);
+applyTheme();renderProfile();
+handleAuthHash().then(r=>{route();if(r)return;if(SES)store.init();else if(!LS.get('ck_localOnly',false))showLogin();setStatus()});
+
+})();
+</script>
+</body>
+</html>
