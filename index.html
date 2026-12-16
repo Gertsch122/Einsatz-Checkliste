@@ -880,7 +880,7 @@ function shDiffLog(m,base,loc,lm,now){if(!m._base)return [];const out=[],who=myN
   SH_KINDS.forEach(k=>{const br=base.recs[k]||{};
     Object.values(loc[k]).forEach(r=>{const b=br[r.id];const st=shStrip(r);if(b&&b.s===st)return;let o=null;try{o=b?JSON.parse(b.s):null}catch(e){}
       const nm=nmOf(k,r);let txt;
-      if(!o){if(k==='team'&&nm===who)return;txt=L[k]+' hinzugefügt: '+nm}
+      if(!o){if(k==='team'&&nm===who)return;txt=(k==='items'&&(m._mv||[]).includes(r.id))?nm+' aus persönlicher Liste in gemeinsame verschoben':L[k]+' hinzugefügt: '+nm}
       else if(k==='items'&&o.st!==r.st)txt=nm+' → '+((STK[r.st]||{}).t||r.st);
       else if(k==='todos'&&(o.st!==r.st||o.done!==r.done)){const sk=r.st||(r.done?'erledigt':'offen');txt='To-do „'+nm+'“ → '+((TST.find(x=>x.k===sk)||{}).t||sk)}
       else if(k==='todos'&&(o.who||'')!==(r.who||''))txt='To-do „'+nm+'“ zuständig: '+(r.who||'niemand');
@@ -888,7 +888,7 @@ function shDiffLog(m,base,loc,lm,now){if(!m._base)return [];const out=[],who=myN
       else txt=L[k]+' geändert: '+nm;
       out.push({id:shHash(k+r.id+'|'+(b?b.s:'')+'>'+st),t:now,who,txt})});
     Object.keys(br).forEach(id=>{if(loc[k][id]||(base.dels&&base.dels[id]>=br[id].u))return;let o={};try{o=JSON.parse(br[id].s)}catch(e){}
-      out.push({id:shHash('del'+id),t:now,who,txt:L[k]+' entfernt: '+nmOf(k,o)})})});
+      out.push({id:shHash('del'+id),t:now,who,txt:(k==='items'&&(m._mv||[]).includes(id))?nmOf(k,o)+' aus gemeinsamer Liste in persönliche verschoben':L[k]+' entfernt: '+nmOf(k,o)})})});
   if(base.meta&&base.meta.s!==lm)out.push({id:shHash('meta'+lm),t:now,who,txt:'Einsatzdaten geändert'});
   return out}
 function logHTML(m){const lg=(m.log||[]).filter(e=>e.t>=Date.now()-LOG_DAYS*864e5);
@@ -929,7 +929,7 @@ async function shSync(m,quiet){if(!SES||!m.shared||m.shared.lost)return false;
     const before=snap;
     SH_KINDS.forEach(k=>{m[k]=out[k].map(r=>{const o=Object.assign({},r);delete o.u;return o})});
     const mt=out.meta||{};['name','dest','from','to','note'].forEach(k=>{if(mt[k]!==undefined)m[k]=mt[k]});m.closed=!!mt.closed;
-    m._plog=[];const logChg=JSON.stringify(m.log||[])!==JSON.stringify(out.log);m.log=out.log;
+    m._plog=[];m._mv=[];const logChg=JSON.stringify(m.log||[])!==JSON.stringify(out.log);m.log=out.log;
     m.members=mem;m.shared.code=rows[0].code;m.shared.owner=rows[0].owner===SES.user.id;m.shared.at=nowLocal();
     const nb={recs:{},dels:out.dels,meta:{s:JSON.stringify(shMeta(m)),u:(out.meta||{}).u||now}};SH_KINDS.forEach(k=>{nb.recs[k]={};out[k].forEach(r=>{nb.recs[k][r.id]={s:shStrip(r),u:r.u||0}})});
     m._base=nb;LS.set('ck_data',S);
@@ -992,7 +992,7 @@ function viewPackliste(){const m=curM();if(!m){$('view').innerHTML=noMission();r
             <div><label class="lbl" for="is_${i.id}">Seriennummer</label><input class="field" id="is_${i.id}" data-is="${i.id}" maxlength="40" value="${esc(i.serial)}" placeholder="optional"></div></div>
             <label class="lbl" for="in_${i.id}" style="margin-top:10px">Beschreibung</label><input class="field" id="in_${i.id}" data-in="${i.id}" maxlength="200" value="${esc(i.note)}" placeholder="z. B. Modell, Größe, bei Kamerad X abholen">
             <p class="status" style="margin-top:6px">Änderungen hier gelten nur für diesen Einsatz. Für alle Einsätze: unten bei „Gegenstände hinzufügen“ → „✎ Bearbeiten“.</p>
-            <div class="row" style="margin-top:10px"><button class="btn danger" type="button" data-a="irm" data-v="${i.id}">Aus der Liste entfernen</button><button class="btn" type="button" data-a="iopen" data-v="${i.id}">Schließen</button></div></div>`:''}</div>`})})});
+            <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="imv" data-v="${i.id}">${packFor==='mine'?'⇄ In gemeinsame Liste':'⇄ In meine Liste'}</button><button class="btn danger" type="button" data-a="irm" data-v="${i.id}">Aus der Liste entfernen</button><button class="btn" type="button" data-a="iopen" data-v="${i.id}">Schließen</button></div></div>`:''}</div>`})})});
   h+=addPanel(m)+`<p class="status" id="syncState"></p>`;
   $('view').innerHTML=h;
   $('view').querySelectorAll('[data-iq]').forEach(x=>x.addEventListener('change',()=>{const i=findIt(m,x.dataset.iq);i.qty=Math.max(1,+x.value||1);save()}));
@@ -1469,6 +1469,12 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
     case 'logtog':logOpen=!logOpen;keep();break;
     case 'setst':{const i=findIt(m,v);i.st=b.dataset.s;save();keep();break}
     case 'iopen':openItem=openItem===v?null:v;keep();break;
+    case 'imv':{const toMine=(m.items||[]).some(x=>x.id===v);const src=toMine?'items':'pitems',dst=toMine?'pitems':'items';m[dst]=m[dst]||[];
+      const i=(m[src]||[]).find(x=>x.id===v);if(!i)break;m[src]=m[src].filter(x=>x!==i);
+      const dup=m[dst].find(x=>x.cat===i.cat&&x.sub===i.sub&&x.name===i.name);
+      if(m.shared)m._mv=(m._mv||[]).concat([i.id]);
+      if(!dup){const n=Object.assign({},i,{id:uid()});m[dst].push(n);if(m.shared)m._mv.push(n.id)}
+      openItem=null;save();toast(i.name+(dup?' war dort schon vorhanden – hier entfernt':(toMine?' → in deine persönliche Liste verschoben':' → in die gemeinsame Liste verschoben')));keep();break}
     case 'irm':{const i=findIt(m,v);m.items=(m.items||[]).filter(x=>x.id!==v);m.pitems=(m.pitems||[]).filter(x=>x.id!==v);openItem=null;save();toast((i?i.name:'Gegenstand')+' aus der Liste entfernt');keep();break}
     case 'addtog':addOpen=!addOpen;adderOpen=null;rmMode={key:null,sel:[]};render();if(addOpen){const p=document.querySelector('.addpanel');if(p)p.scrollIntoView({block:'start'})}break;
     case 'tmadd':{const n=($('fTeam').value||'').trim();if(!n){$('fTeam').focus();return}if(!mForm.team.some(t=>t.name===n))mForm.team.push({id:uid(),name:n});keep();setTimeout(()=>{try{$('fTeam').focus()}catch(e){}},30);break}
