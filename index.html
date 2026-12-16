@@ -217,6 +217,13 @@ input[type=datetime-local].field{color-scheme:dark}
 .afoot{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px 10px 28px;border-bottom:1px solid var(--sep);background:var(--bg)}.afoot.sub{padding-left:44px}
 .shbox{margin-top:10px;padding:10px 12px;border:1px solid var(--ac);background:var(--chip);font-size:14px;color:var(--ftx);line-height:1.6}
 .shbox .code{color:var(--ac);letter-spacing:.2em;font-size:16px}.tmeta .who{color:var(--ac);font-weight:400}
+.mbtn,.sbtn{width:100%;background:none;border:0;border-bottom:1px solid var(--sep);font-family:inherit;cursor:pointer;text-align:left;display:flex;justify-content:space-between;align-items:baseline}
+.mbtn{padding:6px 0 6px}.sbtn{border-bottom:0;padding:4px 0}
+.mbtn:active,.sbtn:active{opacity:.6}
+.logl{max-height:340px;overflow-y:auto;margin-top:4px;padding-right:4px}
+.logr{display:flex;gap:10px;font-size:13px;line-height:1.4;padding:4px 0;border-bottom:1px solid var(--sep)}
+.logr .lt{color:var(--lbl);flex:0 0 auto}
+.logr b{color:var(--ftx);font-weight:normal}
 </style>
 </head>
 <body>
@@ -492,6 +499,7 @@ const SEED={"title": "Einsatz-Checkliste", "nightFrom": 20, "dayFrom": 5, "catal
 const freshS=()=>Object.assign(blankS(),JSON.parse(JSON.stringify(SEED)));
 let S=LS.get('ck_data',null)?Object.assign(blankS(),LS.get('ck_data',null)):freshS();
 let themeMode=LS.get('ck_theme','auto');
+let colG=LS.get('ck_col',[]),logOpen=false;
 let tplOpen=false,tplEd=null,tAcc=[],shConfirm=false,packFor='gemeinsam',catEdit=false,accOpen=[],joinOpen=false,shBusy=false,shAgain=false;
 let view='einsaetze',mForm=null,openItem=null,addOpen=false,addCat=null,addSub=null,fStatus='alle',showClosed=false,adderOpen=null,rmMode={key:null,sel:[]},edMode={key:null,v:null},tdEdit=null,tplEdit=null,todoTab='aufgaben',tripSel=null,routeEdit=false,confirmDel=false,boardOpen=true;
 const $=id=>document.getElementById(id);
@@ -865,13 +873,42 @@ const SH_KINDS=['items','todos','trips','team'];
 const shMeta=m=>({name:m.name||'',dest:m.dest||[],from:m.from||'',to:m.to||'',note:m.note||'',closed:!!m.closed});
 const shStrip=r=>{const o=Object.assign({},r);delete o.u;return JSON.stringify(o)};
 const shLocalJSON=m=>JSON.stringify([shMeta(m)].concat(SH_KINDS.map(k=>m[k]||[])));
+const LOG_DAYS=7;
+function shHash(x){let h=5381;for(let i=0;i<x.length;i++)h=((h<<5)+h+x.charCodeAt(i))|0;return (h>>>0).toString(36)}
+function shDiffLog(m,base,loc,lm,now){if(!m._base)return [];const out=[],who=myName(m);const L={items:'Gegenstand',todos:'To-do',trips:'Fahrt',team:'Beamter'};
+  const nmOf=(k,o)=>String((k==='todos'?o.text:o.name)||'');
+  SH_KINDS.forEach(k=>{const br=base.recs[k]||{};
+    Object.values(loc[k]).forEach(r=>{const b=br[r.id];const st=shStrip(r);if(b&&b.s===st)return;let o=null;try{o=b?JSON.parse(b.s):null}catch(e){}
+      const nm=nmOf(k,r);let txt;
+      if(!o){if(k==='team'&&nm===who)return;txt=L[k]+' hinzugefügt: '+nm}
+      else if(k==='items'&&o.st!==r.st)txt=nm+' → '+((STK[r.st]||{}).t||r.st);
+      else if(k==='todos'&&(o.st!==r.st||o.done!==r.done)){const sk=r.st||(r.done?'erledigt':'offen');txt='To-do „'+nm+'“ → '+((TST.find(x=>x.k===sk)||{}).t||sk)}
+      else if(k==='todos'&&(o.who||'')!==(r.who||''))txt='To-do „'+nm+'“ zuständig: '+(r.who||'niemand');
+      else if(k==='trips')txt='Fahrt „'+nm+'“ aktualisiert';
+      else txt=L[k]+' geändert: '+nm;
+      out.push({id:shHash(k+r.id+'|'+(b?b.s:'')+'>'+st),t:now,who,txt})});
+    Object.keys(br).forEach(id=>{if(loc[k][id]||(base.dels&&base.dels[id]>=br[id].u))return;let o={};try{o=JSON.parse(br[id].s)}catch(e){}
+      out.push({id:shHash('del'+id),t:now,who,txt:L[k]+' entfernt: '+nmOf(k,o)})})});
+  if(base.meta&&base.meta.s!==lm)out.push({id:shHash('meta'+lm),t:now,who,txt:'Einsatzdaten geändert'});
+  return out}
+function logHTML(m){const lg=(m.log||[]).filter(e=>e.t>=Date.now()-LOG_DAYS*864e5);
+  let h=`<div style="margin-top:8px"><button class="btn sm" type="button" data-a="logtog" aria-expanded="${logOpen}">${logOpen?'▾':'▸'} Verlauf (7 Tage) · ${lg.length}</button>`;
+  if(logOpen){if(!lg.length)h+=`<p class="status">Noch keine Änderungen aufgezeichnet.</p>`;
+    else{const rows=[];lg.slice().sort((a,b)=>b.t-a.t).forEach(e=>{const p=rows[rows.length-1];if(p&&p.who===e.who&&p.txt===e.txt&&p.t-e.t<30*6e4){p.n++;return}rows.push(Object.assign({n:1},e))});
+      const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];let day='';h+=`<div class="logl">`;
+      rows.forEach(e=>{const d=new Date(e.t);const ds=WD[d.getDay()]+' '+pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.';
+        if(ds!==day){day=ds;h+=`<p class="subh" style="margin:10px 0 4px">${ds}</p>`}
+        h+=`<div class="logr"><span class="lt">${pad(d.getHours())}:${pad(d.getMinutes())}</span><span><b>${esc(e.who)}</b> · ${esc(e.txt)}${e.n>1?' ('+e.n+'×)':''}</span></div>`});
+      h+=`</div>`}}
+  return h+`</div>`}
 function shErr(e){const t=String(e&&e.message||e);if(/relation .*does not exist|shared_missions|mission_members|join_mission|404|PGRST20/i.test(t))return 'Die Team-Funktion ist in Supabase noch nicht eingerichtet (SQL-Block fehlt).';if(/code_not_found/.test(t))return 'Diesen Code gibt es nicht. Bitte prüfen.';return deErr(e)}
 async function shSync(m,quiet){if(!SES||!m.shared||m.shared.lost)return false;
   if(!await ensureSession())return false;
   const base=m._base||{recs:{},dels:{},meta:null};const now=Date.now();const snap=shLocalJSON(m);
   const loc={};SH_KINDS.forEach(k=>{loc[k]={};(m[k]||[]).forEach(r=>{if(!r||!r.id)return;const b=(base.recs[k]||{})[r.id];const st=shStrip(r);loc[k][r.id]=Object.assign({},r,{u:b&&b.s===st?b.u:now})})});
   const ldels=Object.assign({},base.dels||{});SH_KINDS.forEach(k=>Object.keys(base.recs[k]||{}).forEach(id=>{if(!loc[k][id]&&!(ldels[id]>=base.recs[k][id].u))ldels[id]=now}));
-  const lm=JSON.stringify(shMeta(m));const metaU=base.meta&&base.meta.s===lm?base.meta.u:now;
+  const lm=JSON.stringify(shMeta(m));const metaU=!m._base&&!(m.shared&&m.shared.owner)?0:(base.meta&&base.meta.s===lm?base.meta.u:now);
+  const newLog=(m._plog||[]).concat(shDiffLog(m,base,loc,lm,now));
   for(let at=0;at<4;at++){
     const rows=await sbFetch('/rest/v1/shared_missions?id=eq.'+m.shared.id+'&select=data,version,code,owner');
     if(!rows||!rows.length){m.shared.lost=true;save();if(!quiet)toast('Der gemeinsame Einsatz ist nicht mehr verfügbar.');return false}
@@ -881,6 +918,8 @@ async function shSync(m,quiet){if(!SES||!m.shared||m.shared.lost)return false;
     const out={dels};
     SH_KINDS.forEach(k=>{const map={};(R[k]||[]).forEach(r=>{if(r&&r.id)map[r.id]=r});Object.values(loc[k]).forEach(r=>{const o=map[r.id];if(!o||(r.u||0)>(o.u||0))map[r.id]=r});
       out[k]=Object.values(map).filter(r=>!(dels[r.id]&&dels[r.id]>=(r.u||0)))});
+    const lg={};(R.log||[]).forEach(e=>{if(e&&e.id)lg[e.id]=e});newLog.forEach(e=>{const o=lg[e.id];if(!o||o.t<e.t)lg[e.id]=e});
+    out.log=Object.values(lg).filter(e=>e.t>=now-LOG_DAYS*864e5).sort((a,b)=>a.t-b.t).slice(-500);
     const rmeta=R.meta||null;out.meta=(!rmeta||metaU>(rmeta.u||0))?Object.assign(JSON.parse(lm),{u:metaU}):rmeta;
     if(JSON.stringify(out)!==JSON.stringify(R)){
       const res=await sbFetch('/rest/v1/shared_missions?id=eq.'+m.shared.id+'&version=eq.'+rv,{method:'PATCH',headers:{'Prefer':'return=representation'},body:JSON.stringify({data:out,version:rv+1,updated_at:new Date().toISOString()})});
@@ -890,10 +929,11 @@ async function shSync(m,quiet){if(!SES||!m.shared||m.shared.lost)return false;
     const before=snap;
     SH_KINDS.forEach(k=>{m[k]=out[k].map(r=>{const o=Object.assign({},r);delete o.u;return o})});
     const mt=out.meta||{};['name','dest','from','to','note'].forEach(k=>{if(mt[k]!==undefined)m[k]=mt[k]});m.closed=!!mt.closed;
+    m._plog=[];const logChg=JSON.stringify(m.log||[])!==JSON.stringify(out.log);m.log=out.log;
     m.members=mem;m.shared.code=rows[0].code;m.shared.owner=rows[0].owner===SES.user.id;m.shared.at=nowLocal();
     const nb={recs:{},dels:out.dels,meta:{s:JSON.stringify(shMeta(m)),u:(out.meta||{}).u||now}};SH_KINDS.forEach(k=>{nb.recs[k]={};out[k].forEach(r=>{nb.recs[k][r.id]={s:shStrip(r),u:r.u||0}})});
     m._base=nb;LS.set('ck_data',S);
-    return shLocalJSON(m)!==before}
+    return shLocalJSON(m)!==before||logChg}
   if(!quiet)toast('Gleichzeitige Änderungen – bitte gleich nochmal versuchen');return false}
 let shTimer=null;
 function shSchedule(ms){if(!SES||!(S.missions||[]).some(m=>m.shared&&!m.shared.lost))return;clearTimeout(shTimer);shTimer=setTimeout(shSyncAll,ms||1500)}
@@ -909,7 +949,7 @@ async function shShare(m){if(!SES){showLogin('Zum Teilen bitte anmelden.');retur
   try{let row=null;for(let i=0;i<4&&!row;i++){try{const r=await sbFetch('/rest/v1/shared_missions',{method:'POST',headers:{'Prefer':'return=representation'},body:JSON.stringify({code:newCode(),data:{}})});row=r&&r[0]}catch(e){if(e.status!==409)throw e}}
     if(!row)throw new Error('Code konnte nicht erzeugt werden');
     await sbFetch('/rest/v1/mission_members',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify({mission_id:row.id,name:me})});
-    m.shared={id:row.id,code:row.code,owner:true,me};m._base=null;m.team=m.team||[];if(!m.team.some(t=>t.name===me))m.team.push({id:uid(),name:me});
+    m.shared={id:row.id,code:row.code,owner:true,me};m._base=null;m._plog=[{id:uid(),t:Date.now(),who:me,txt:'Einsatz für das Team freigegeben'}];m.team=m.team||[];if(!m.team.some(t=>t.name===me))m.team.push({id:uid(),name:me});
     await shSync(m);save();toast('Einsatz freigegeben – Code '+row.code);render()}
   catch(e){toast(shErr(e))}}
 async function shJoin(){const code=($('jCode').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,''),name=($('jName').value||'').trim();const el=$('jErr');
@@ -918,7 +958,7 @@ async function shJoin(){const code=($('jCode').value||'').trim().toUpperCase().r
   if((S.missions||[]).some(x=>x.shared&&x.shared.code===code))return err('Diesem Einsatz bist du schon beigetreten.');
   $('jGo').disabled=true;
   try{const id=await sbFetch('/rest/v1/rpc/join_mission',{method:'POST',body:JSON.stringify({p_code:code,p_name:name})});
-    const m={id:'sh_'+id,name:'Gemeinsamer Einsatz',dest:[],from:'',to:'',note:'',created:today(),closed:false,items:[],todos:[],trips:[],team:[],pitems:[],shared:{id,code,owner:false,me:name}};
+    const m={id:'sh_'+id,name:'Gemeinsamer Einsatz',dest:[],from:'',to:'',note:'',created:today(),closed:false,items:[],todos:[],trips:[],team:[],pitems:[],shared:{id,code,owner:false,me:name},_plog:[{id:uid(),t:Date.now(),who:name,txt:'ist dem Einsatz beigetreten'}]};
     S.missions=(S.missions||[]).concat([m]);await shSync(m);if(!(m.team||[]).some(t=>t.name===name)){m.team.push({id:uid(),name});await shSync(m)}
     S.cur=m.id;joinOpen=false;save();toast('Beigetreten: '+m.name);location.hash='packliste'}
   catch(e){err(shErr(e));$('jGo').disabled=false}}
@@ -926,7 +966,7 @@ async function shLeave(m){try{if(m.shared.owner&&!m.shared.lost)await sbFetch('/
     else if(!m.shared.lost)await sbFetch('/rest/v1/mission_members?mission_id=eq.'+m.shared.id+'&user_id=eq.'+SES.user.id,{method:'DELETE'})}catch(e){toast(shErr(e));return false}return true}
 function inviteText(m){return 'Einladung zum gemeinsamen Einsatz „'+m.name+'“ in der Einsatz-Checkliste.\n1. App öffnen: '+SITE+'\n2. Anmelden oder registrieren\n3. Einsätze → „Einsatz beitreten“ → Code: '+m.shared.code}
 function teamHTML(m){if(!m.shared)return '';const mem=m.members||[];
-  return `<div class="shbox"><b>👥 Gemeinsamer Einsatz</b> · Code <span class="code">${esc(m.shared.code)}</span>${m.shared.lost?' · <span style="color:var(--bad)">nicht mehr verfügbar</span>':''}<br><span class="status" style="margin:0">${mem.length?mem.length+' beigetreten: '+mem.map(x=>esc(x.name)).join(', '):'Noch niemand beigetreten'}${m.shared.at?' · abgeglichen '+esc(m.shared.at.slice(11,16)):''}</span></div>`}
+  return `<div class="shbox"><b>👥 Gemeinsamer Einsatz</b> · Code <span class="code">${esc(m.shared.code)}</span>${m.shared.lost?' · <span style="color:var(--bad)">nicht mehr verfügbar</span>':''}<br><span class="status" style="margin:0">${mem.length?mem.length+' beigetreten: '+mem.map(x=>esc(x.name)).join(', '):'Noch niemand beigetreten'}${m.shared.at?' · abgeglichen '+esc(m.shared.at.slice(11,16)):''}</span>${logHTML(m)}</div>`}
 
 /* ---------- PACKLISTE ---------- */
 function groupsOf(m,items){const order=catsL().concat(Array.from(new Set(items.map(i=>i.cat))).filter(c=>!catsL().includes(c)));
@@ -936,12 +976,15 @@ function viewPackliste(){const m=curM();if(!m){$('view').innerHTML=noMission();r
   const all=PL(m);const counts=Object.fromEntries(ST.map(x=>[x.k,all.filter(i=>i.st===x.k).length]));
   const items=fStatus==='alle'?all:all.filter(i=>i.st===fStatus);
   let h=mSel()+listSel(m)+`<div class="sec" style="padding-top:6px">${progBarL(all)}
-    <span class="lbl" style="margin-top:14px">Filter</span><div class="row"><button class="chip${fStatus==='alle'?' on':''}" type="button" data-a="filt" data-v="alle" aria-pressed="${fStatus==='alle'}">Alle ${all.length}</button>${ST.map(x=>`<button class="chip${fStatus===x.k?' on':''}" type="button" data-a="filt" data-v="${x.k}" aria-pressed="${fStatus===x.k}">${x.i} ${esc(x.s)} ${counts[x.k]}</button>`).join('')}</div></div>`;
+    <span class="lbl" style="margin-top:14px">Filter</span><div class="row"><button class="chip${fStatus==='alle'?' on':''}" type="button" data-a="filt" data-v="alle" aria-pressed="${fStatus==='alle'}">Alle ${all.length}</button>${ST.map(x=>`<button class="chip${fStatus===x.k?' on':''}" type="button" data-a="filt" data-v="${x.k}" aria-pressed="${fStatus===x.k}">${x.i} ${esc(x.s)} ${counts[x.k]}</button>`).join('')}</div>${all.length?`<div class="row" style="margin-top:10px"><button class="btn sm" type="button" data-a="grpall" data-v="close">▸ Alle zuklappen</button><button class="btn sm" type="button" data-a="grpall" data-v="open">▾ Alle aufklappen</button></div>`:''}</div>`;
   if(!all.length)h+=`<div class="empty"><p>${packFor==='mine'?'Deine persönliche Packliste ist noch leer. Nur du siehst sie.':'Die gemeinsame Packliste ist noch leer.'}</p><p>Unten bei „Gegenstände hinzufügen“ eine Kategorie aufklappen und Gegenstände anhaken.</p></div>`;
   else if(!items.length)h+=`<p class="status">Keine Gegenstände mit Status „${esc(STK[fStatus].t)}“.</p>`;
   groupsOf(m,items).forEach(g=>{const ga=all.filter(i=>i.cat===g.c),gn=ga.filter(i=>i.st!=='nb').length,gp=ga.filter(i=>i.st==='gepackt').length;
-    h+=`<div class="month"><span>${esc(g.c)}</span><span>${gp}/${gn} gepackt</span></div>`;
-    g.subs.forEach(sg=>{if(sg.s)h+=`<p class="subh">${esc(sg.s)}</p>`;
+    const gc=colG.includes(g.c);
+    h+=`<button class="month mbtn" type="button" data-a="grp" data-v="${esc(g.c)}" aria-expanded="${!gc}"><span>${gc?'▸':'▾'} ${esc(g.c)}</span><span>${gp}/${gn} gepackt</span></button>`;
+    if(gc)return;
+    g.subs.forEach(sg=>{if(sg.s){const sk=g.c+'\u0001'+sg.s,sc=colG.includes(sk),sa=sg.items,sn=sa.filter(i=>i.st!=='nb').length,sp=sa.filter(i=>i.st==='gepackt').length;
+        h+=`<button class="subh sbtn" type="button" data-a="grp" data-v="${esc(sk)}" aria-expanded="${!sc}"><span>${sc?'▸':'▾'} ${esc(sg.s)}</span><span>${sp}/${sn}</span></button>`;if(sc)return}
       sg.items.forEach(i=>{const o=openItem===i.id;
         h+=`<div class="irow st-${i.st}"><button class="iname" type="button" data-a="iopen" data-v="${i.id}" aria-expanded="${o}"><span class="nm">${+i.qty>1?esc(i.qty)+'× ':''}${esc(i.name)}</span>${i.serial||i.note?`<span class="meta">${esc([i.serial?'Nr. '+i.serial:'',i.note].filter(Boolean).join(' · '))}</span>`:''}</button>
           <div class="sbtns" role="group" aria-label="Status ${esc(i.name)}">${ST.map(x=>`<button class="sb s-${x.k}${i.st===x.k?' on':''}" type="button" data-a="setst" data-v="${i.id}" data-s="${x.k}" aria-pressed="${i.st===x.k}" title="${esc(x.t)}"><span aria-hidden="true">${x.i}</span><small>${esc(x.s)}</small></button>`).join('')}</div>
@@ -1421,6 +1464,9 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
     case 'fdelgo':{const mm=S.missions.find(x=>x.id===mForm.id);if(mm&&mm.shared&&!mm.shared.lost&&SES){shLeave(mm).then(ok=>{if(!ok)return;S.missions=S.missions.filter(x=>x!==mm);if(S.cur===mm.id)S.cur=null;mForm=null;confirmDel=false;save(true);toast('Einsatz gelöscht');render()});break}}
     S.missions=S.missions.filter(x=>x.id!==mForm.id);if(S.cur===mForm.id)S.cur=null;mForm=null;confirmDel=false;save();toast('Einsatz gelöscht');render();break;
     case 'filt':fStatus=v;keep();break;
+    case 'grp':{const i=colG.indexOf(v);if(i>=0)colG.splice(i,1);else colG.push(v);LS.set('ck_col',colG);keep();break}
+    case 'grpall':{if(v==='open')colG=[];else{const k=[];groupsOf(m,PL(m)).forEach(g=>{k.push(g.c);g.subs.forEach(sg=>{if(sg.s)k.push(g.c+'\u0001'+sg.s)})});colG=Array.from(new Set(colG.concat(k)))}LS.set('ck_col',colG);keep();break}
+    case 'logtog':logOpen=!logOpen;keep();break;
     case 'setst':{const i=findIt(m,v);i.st=b.dataset.s;save();keep();break}
     case 'iopen':openItem=openItem===v?null:v;keep();break;
     case 'irm':{const i=findIt(m,v);m.items=(m.items||[]).filter(x=>x.id!==v);m.pitems=(m.pitems||[]).filter(x=>x.id!==v);openItem=null;save();toast((i?i.name:'Gegenstand')+' aus der Liste entfernt');keep();break}
