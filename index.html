@@ -499,7 +499,27 @@ const SEED={"title": "Einsatz-Checkliste", "nightFrom": 20, "dayFrom": 5, "catal
 const freshS=()=>Object.assign(blankS(),JSON.parse(JSON.stringify(SEED)));
 let S=LS.get('ck_data',null)?Object.assign(blankS(),LS.get('ck_data',null)):freshS();
 let themeMode=LS.get('ck_theme','auto');
-let colG=LS.get('ck_col',[]),logOpen=false;
+let colG=LS.get('ck_col',[]),logOpen=false,tdAcc=[],sugEdit=false;
+const chevI=o=>`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">${o?'<path d="M6 9l6 6 6-6"/>':'<path d="M9 6l6 6-6 6"/>'}</svg>`;
+const stdL=()=>S.todoStd||[];
+function tdFold(key,title,sel,tot,body){const o=tdAcc.includes(key);return `<button class="acch${sel?' has':''}" type="button" data-a="tdacc" data-v="${esc(key)}" aria-expanded="${o}">${chevI(o)}<span class="at">${esc(title)}</span><span class="ac">${sel} / ${tot}</span></button>${o?body:''}`}
+function tdRow(act,v,on,extra){return `<label class="arow" style="padding-left:12px"><input class="ack" type="checkbox" data-a="${act}" data-v="${esc(v)}"${on?' checked':''}><span class="an">${esc(v)}${extra?`<small>${esc(extra)}</small>`:''}</span></label>`}
+function srcTodos(f){if(!f.start)return null;
+  if(f.start.startsWith('tpl:')){const t=(S.templates||[]).find(x=>'tpl:'+x.id===f.start);return t&&(t.todos||[]).length?{lbl:'Aus Vorlage „'+t.name+'“',list:(t.todos||[]).map(x=>({text:x,note:''}))}:null}
+  if(f.start.startsWith('m:')){const o=S.missions.find(x=>'m:'+x.id===f.start);return o&&(o.todos||[]).length?{lbl:'Aus Einsatz „'+o.name+'“',list:o.todos.map(x=>({text:x.text,note:x.note||''}))}:null}
+  return null}
+function formTodosHTML(f){f.srcOff=f.srcOff||[];f.tdPick=f.tdPick||[];const sd=stdL(),src=srcTodos(f);
+  let h=`<div class="sec"><span class="lbl">To-dos für diesen Einsatz</span>`;
+  h+=sd.length?`<label style="display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer"><input type="checkbox" id="fTodos" ${f.todos?'checked':''} style="width:22px;height:22px;accent-color:var(--ac)"> Standard-To-do-Liste übernehmen (${sd.length})</label>`
+    :`<p class="status" style="margin:0 0 8px">Noch keine Standard-To-do-Liste angelegt. Unten bei „★ Standard-To-do-Liste“ aufklappen und anlegen.</p>`;
+  let acc='';
+  if(src){const L=src.list;acc+=tdFold('src',src.lbl,L.filter(x=>!f.srcOff.includes(x.text)).length,L.length,L.map(x=>tdRow('tdsrc',x.text,!f.srcOff.includes(x.text),x.note)).join(''))}
+  const taken=new Set((f.todos?sd:[]).concat(src?src.list.map(x=>x.text):[]));const more=todoL().filter(x=>!taken.has(x));
+  acc+=tdFold('more','Weitere To-dos auswählen',f.tdPick.filter(x=>more.includes(x)).length,more.length,(more.map(x=>tdRow('tdpick',x,f.tdPick.includes(x))).join('')||'<p class="status" style="margin:8px 12px">Keine weiteren Vorschläge.</p>'));
+  acc+=tdFold('std','★ Standard-To-do-Liste',sd.length,todoL().length,`<p class="status" style="margin:8px 12px">Anhaken, was bei jedem neuen Einsatz dabei sein soll. Wird sofort gespeichert.</p>`+todoL().map(x=>tdRow('tdstd',x,sd.includes(x))).join('')
+    +`<div class="adder" style="margin:8px 12px 12px"><input class="field" id="fStdNew" maxlength="160" placeholder="Neues To-do für die Standard-Liste"><button class="btn" type="button" data-a="tdstdadd">Hinzufügen</button></div>`);
+  return h+`<div class="acc">${acc}</div></div>`}
+
 let tplOpen=false,tplEd=null,tAcc=[],shConfirm=false,packFor='gemeinsam',catEdit=false,accOpen=[],joinOpen=false,shBusy=false,shAgain=false;
 let view='einsaetze',mForm=null,openItem=null,addOpen=false,addCat=null,addSub=null,fStatus='alle',showClosed=false,adderOpen=null,rmMode={key:null,sel:[]},edMode={key:null,v:null},tdEdit=null,tplEdit=null,todoTab='aufgaben',tripSel=null,routeEdit=false,confirmDel=false,boardOpen=true;
 const $=id=>document.getElementById(id);
@@ -522,6 +542,7 @@ const itemsOf0=(c,s)=>(((DEF.catalog[c]||{})[s])||[]).concat((S.items||{})[c+'|'
 function ensureCatalog(){let ch=false;
   if(!S.seedTplGone){S.templates=(S.templates||[]).filter(t=>t.id!=='sdoaro6l2w89g');S.seedTplGone=true;ch=true}
   if(!Array.isArray(S.catalog)){S.catalog=catsL0().map(c=>({id:uid(),name:c,subs:(subsOf0(c).length?subsOf0(c):['']).map(s=>({id:uid(),name:s,items:itemsOf0(c,s).map(n=>({id:uid(),name:n,qty:1,desc:''}))}))}));ch=true}
+  if(!Array.isArray(S.todoStd)){S.todoStd=[];ch=true}
   if(!Array.isArray(S.todoList)){S.todoList=DEF.todos.concat(S.todoTpl||[]).filter((x,i,a)=>a.indexOf(x)===i&&!H('todos').includes(x));ch=true}
   if(!Array.isArray(S.topList)){S.topList=DEF.top.concat(S.top||[]).filter((x,i,a)=>a.indexOf(x)===i&&!H('top').includes(x));ch=true}
   return ch}
@@ -784,7 +805,7 @@ function tplEditor(){const E=tplEd;const n=Object.keys(E.sel).length;
   const tds=todoL().concat(E.todos.filter(x=>!todoL().includes(x)));
   return `<div class="edbox"><label class="lbl" for="tName">Name der Vorlage</label><input class="field" id="tName" maxlength="60" value="${esc(E.name)}" placeholder="z. B. Personenschutz Balkan">
     <span class="lbl" style="margin-top:14px">Gegenstände · ${n} gewählt</span><p class="status" style="margin:0 0 8px">Überbegriff aufklappen und anhaken. Neue Gegenstände legst du in der Packliste unter „+ Gegenstände hinzufügen“ an.</p><div class="acc">${acc}</div>
-    <span class="lbl" style="margin-top:14px">To-dos · ${E.todos.length} gewählt</span><div class="acc">${tds.map(x=>`<label class="arow" style="padding-left:12px"><input class="ack" type="checkbox" data-ttd="${esc(x)}"${E.todos.includes(x)?' checked':''}><span class="an">${esc(x)}</span></label>`).join('')||'<p class="status" style="margin:8px 12px">Keine To-do-Vorschläge vorhanden.</p>'}</div>
+    <span class="lbl" style="margin-top:14px">To-dos · ${E.todos.length} gewählt</span><div class="acc"><button class="acch${E.todos.length?' has':''}" type="button" data-a="tacc" data-v="todos" aria-expanded="${tAcc.includes('todos')}">${chevI(tAcc.includes('todos'))}<span class="at">To-dos</span><span class="ac">${E.todos.length} / ${tds.length}</span></button>${!tAcc.includes('todos')?'':tds.map(x=>`<label class="arow" style="padding-left:12px"><input class="ack" type="checkbox" data-ttd="${esc(x)}"${E.todos.includes(x)?' checked':''}><span class="an">${esc(x)}</span></label>`).join('')||'<p class="status" style="margin:8px 12px">Keine To-do-Vorschläge vorhanden.</p>'}</div>
     <p class="err" id="tErr" hidden></p>
     <div class="row" style="margin-top:12px"><button class="btn solid" type="button" data-a="tedsave">Vorlage speichern</button><button class="btn" type="button" data-a="tedcancel">Abbrechen</button></div></div>`}
 function tplFromEd(){const E=tplEd;const items=[];const used={};
@@ -820,8 +841,7 @@ function viewForm(){const f=mForm,isNew=!f.id;const others=(S.missions||[]).filt
       <option value="katalog"${f.start==='katalog'?' selected':''}>Allen Gegenständen aus dem Katalog</option>
       ${(S.templates||[]).length?`<optgroup label="Vorlagen">${S.templates.map(t=>`<option value="tpl:${t.id}"${f.start==='tpl:'+t.id?' selected':''}>Vorlage: ${esc(t.name)}</option>`).join('')}</optgroup>`:''}
       ${others.length?`<optgroup label="Liste übernehmen von">${others.map(m=>`<option value="m:${m.id}"${f.start==='m:'+m.id?' selected':''}>${esc(m.name)}</option>`).join('')}</optgroup>`:''}</select>
-      <label style="display:flex;align-items:center;gap:8px;min-height:44px;margin-top:8px;cursor:pointer"><input type="checkbox" id="fTodos" ${f.todos?'checked':''} style="width:22px;height:22px;accent-color:var(--ac)"> Standard-To-dos übernehmen</label>
-      <p class="status">Bei Vorlage oder übernommener Liste stehen alle Gegenstände wieder auf „Offen“.</p></div>`:''}
+      <p class="status">Bei Vorlage oder übernommener Liste stehen alle Gegenstände wieder auf „Offen“.</p></div>${formTodosHTML(f)}`:''}
   <div class="sec"><div class="row"><button class="btn solid" type="button" data-a="fsave">${isNew?'Einsatz anlegen':'Speichern'}</button><button class="btn" type="button" data-a="fcancel">Abbrechen</button></div></div>
   ${isNew?'':shareSec(f)}
   ${isNew?'':`<div class="sec"><span class="lbl">Weitere Aktionen</span>
@@ -829,6 +849,9 @@ function viewForm(){const f=mForm,isNew=!f.id;const others=(S.missions||[]).filt
     <div class="row" style="margin-top:10px"><button class="btn" type="button" data-a="fclose">${f.closed?'Wieder aktivieren':'Einsatz abschließen'}</button><button class="btn danger" type="button" data-a="fdel">Einsatz löschen …</button></div>
     ${confirmDel?`<p style="color:var(--warn);margin:12px 0 8px">Einsatz „${esc(f.name)}“ mit Packliste und To-dos endgültig löschen?</p><div class="row"><button class="btn danger" type="button" data-a="fdelgo">Endgültig löschen</button><button class="btn" type="button" data-a="fdelno">Abbrechen</button></div>`:''}</div>`}`;
   $('fC').addEventListener('change',e=>{readForm();f.c=e.target.value;f.city='';render()});
+  if($('fStart'))$('fStart').addEventListener('change',()=>{readForm();f.srcOff=[];const y=window.scrollY;render();window.scrollTo(0,y)});
+  if($('fTodos'))$('fTodos').addEventListener('change',()=>{readForm();const y=window.scrollY;render();window.scrollTo(0,y)});
+  if($('fStdNew'))$('fStdNew').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('view').querySelector('[data-a="tdstdadd"]').click()}});
   $('fCity').addEventListener('change',e=>{readForm();f.city=e.target.value;$('fNewCityWrap').hidden=f.city!=='__new';if(f.city==='__new')$('fNewCity').focus()});
   if(f.c==='__new'&&!f.newC)setTimeout(()=>{try{$('fNewC').focus()}catch(e){}},30)}
 function shareSec(f){const m=S.missions.find(x=>x.id===f.id);if(!m)return '';
@@ -842,7 +865,7 @@ function readForm(){const f=mForm;if(!f||!$('fName'))return;f.name=$('fName').va
   if($('fC'))f.c=$('fC').value;if($('fCity'))f.city=$('fCity').value;if($('fNewC'))f.newC=$('fNewC').value;if($('fNewCity'))f.newCity=$('fNewCity').value;
   if($('fStart'))f.start=$('fStart').value;if($('fTodos'))f.todos=$('fTodos').checked}
 function formFrom(m){return m?{id:m.id,team:clone(m.team||[]),name:m.name,dest:clone(m.dest||[]),from:m.from||'',to:m.to||'',note:m.note||'',closed:!!m.closed,c:'',city:''}
-  :{id:null,team:[],name:'',dest:[],from:'',to:'',note:'',c:'',city:'',start:(S.templates||[]).length?'tpl:'+S.templates[0].id:'leer',todos:true}}
+  :{id:null,team:[],name:'',dest:[],from:'',to:'',note:'',c:'',city:'',start:(S.templates||[]).length?'tpl:'+S.templates[0].id:'leer',todos:stdL().length>0,srcOff:[],tdPick:[]}}
 function addDest(){const f=mForm;let c=f.c==='__new'?(f.newC||'').trim():f.c;let city=f.city==='__new'?(f.newCity||'').trim():f.city;
   if(!c){toast('Bitte ein Land wählen');return}
   if(f.c==='__new'&&!GEO[c]&&!(S.countries||[]).includes(c)){S.countries=(S.countries||[]).concat([c])}
@@ -857,9 +880,9 @@ function saveForm(){const f=mForm;readForm();
   if(f.id){const m=S.missions.find(x=>x.id===f.id);Object.assign(m,{name:f.name.trim(),dest:f.dest,from:f.from,to:f.to,note:f.note,team:f.team});toast('Gespeichert')}
   else{const m={id:uid(),name:f.name.trim(),dest:f.dest,from:f.from,to:f.to,note:f.note,created:today(),closed:false,items:[],todos:[],pitems:[],team:f.team};
     if(f.start==='katalog')catsL().forEach(c=>subsOf(c).forEach(s=>itemsOf(c,s).forEach(n=>m.items.push(catItem(c,s,n)))));
-    else if(f.start.startsWith('tpl:')){const t=(S.templates||[]).find(x=>'tpl:'+x.id===f.start);if(t){t.items.forEach(i=>m.items.push(newItem(i.cat,i.sub,i.name,{qty:i.qty,note:i.note})));(t.todos||[]).forEach(x=>m.todos.push({id:uid(),text:x,due:'',done:false}))}}
-    else if(f.start.startsWith('m:')){const o=S.missions.find(x=>'m:'+x.id===f.start);if(o){o.items.forEach(i=>m.items.push(newItem(i.cat,i.sub,i.name,{qty:i.qty,serial:i.serial,note:i.note})));o.todos.forEach(x=>m.todos.push({id:uid(),text:x.text,due:'',note:x.note||'',st:'offen',done:false}))}}
-    if(f.todos)todoL().forEach(x=>{if(!m.todos.some(y=>y.text===x))m.todos.push({id:uid(),text:x,due:'',done:false})});
+    else if(f.start.startsWith('tpl:')){const t=(S.templates||[]).find(x=>'tpl:'+x.id===f.start);if(t){t.items.forEach(i=>m.items.push(newItem(i.cat,i.sub,i.name,{qty:i.qty,note:i.note})));(t.todos||[]).filter(x=>!(f.srcOff||[]).includes(x)).forEach(x=>m.todos.push({id:uid(),text:x,due:'',done:false}))}}
+    else if(f.start.startsWith('m:')){const o=S.missions.find(x=>'m:'+x.id===f.start);if(o){o.items.forEach(i=>m.items.push(newItem(i.cat,i.sub,i.name,{qty:i.qty,serial:i.serial,note:i.note})));o.todos.filter(x=>!(f.srcOff||[]).includes(x.text)).forEach(x=>m.todos.push({id:uid(),text:x.text,due:'',note:x.note||'',st:'offen',done:false}))}}
+    (f.todos?stdL():[]).concat(f.tdPick||[]).forEach(x=>{if(!m.todos.some(y=>y.text===x))m.todos.push({id:uid(),text:x,due:'',done:false})});
     S.missions=(S.missions||[]).concat([m]);S.cur=m.id;toast('Einsatz angelegt');mForm=null;save();location.hash='packliste';return}
   mForm=null;save();render()}
 function addDestSilent(){const f=mForm;const c=f.c==='__new'?f.newC.trim():f.c;const city=f.city==='__new'?(f.newCity||'').trim():f.city;
@@ -1068,7 +1091,8 @@ function viewTodo(){const m=curM();if(!m){$('view').innerHTML=noMission();return
     <div class="grid2" style="margin-top:10px"><div><label class="lbl" for="tdDue">Fällig am</label><input class="field" type="date" id="tdDue"></div><div><label class="lbl" for="tdWho">Zuständig</label><select class="field" id="tdWho">${whoOpts(m,'')}</select></div></div>
     <label class="lbl" for="tdNote" style="margin-top:10px">Notiz (optional)</label><textarea class="field" id="tdNote" maxlength="1000" placeholder="z. B. Ansprechpartner, Telefonnummer, was noch fehlt"></textarea>
     <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="tdadd">Aufgabe hinzufügen</button></div>
-    <span class="lbl" style="margin-top:16px">Vorschläge – antippen zum Übernehmen</span>${chipsHTML('todo',todoL().map(x=>({v:x,n:x,l:(m.todos.some(y=>y.text===x)?'✓ ':'')+x,on:m.todos.some(y=>y.text===x)})),'tdsug',{add:'Eigener Vorschlag',ph:'Aufgabe als Vorschlag merken'})}</div>
+    <span class="lbl" style="margin-top:16px">Vorschläge</span><div class="acc">${tdFold('sug','To-do-Vorschläge – anhaken zum Übernehmen',todoL().filter(x=>m.todos.some(y=>y.text===x)).length,todoL().length,
+      todoL().map(x=>tdRow('tdsugt',x,m.todos.some(y=>y.text===x))).join('')+`<div class="afoot"><button class="btn sm" type="button" data-a="sugedit">${sugEdit?'Fertig':'✎ Vorschläge verwalten'}</button></div>`+(sugEdit?`<div style="padding:0 12px 12px">${chipsHTML('todo',todoL().map(x=>({v:x,n:x,l:(m.todos.some(y=>y.text===x)?'✓ ':'')+x,on:m.todos.some(y=>y.text===x)})),'tdsug',{add:'Eigener Vorschlag',ph:'Aufgabe als Vorschlag merken'})}</div>`:''))}</div></div>
   ${sec('offen','⬜ Offen','Keine offenen Aufgaben.')}${sec('teil','⏳ Teilweise erledigt','Keine teilweise erledigten Aufgaben.')}${grp.erledigt.length?sec('erledigt','✅ Erledigt',''):''}
   <p class="status" id="syncState"></p>`;
   $('view').innerHTML=h;bindAdder();setStatus()}
@@ -1467,6 +1491,13 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
     case 'grp':{const i=colG.indexOf(v);if(i>=0)colG.splice(i,1);else colG.push(v);LS.set('ck_col',colG);keep();break}
     case 'grpall':{if(v==='open')colG=[];else{const k=[];groupsOf(m,PL(m)).forEach(g=>{k.push(g.c);g.subs.forEach(sg=>{if(sg.s)k.push(g.c+'\u0001'+sg.s)})});colG=Array.from(new Set(colG.concat(k)))}LS.set('ck_col',colG);keep();break}
     case 'logtog':logOpen=!logOpen;keep();break;
+    case 'tdacc':{const i=tdAcc.indexOf(v);if(i>=0)tdAcc.splice(i,1);else tdAcc.push(v);keep();break}
+    case 'tdsrc':{const f=mForm;f.srcOff=f.srcOff.includes(v)?f.srcOff.filter(x=>x!==v):f.srcOff.concat([v]);keep();break}
+    case 'tdpick':{const f=mForm;f.tdPick=f.tdPick.includes(v)?f.tdPick.filter(x=>x!==v):f.tdPick.concat([v]);keep();break}
+    case 'tdstd':{const had=stdL().includes(v);S.todoStd=had?stdL().filter(x=>x!==v):todoL().filter(x=>x===v||stdL().includes(x));if(mForm&&!had&&!stdL().filter(x=>x!==v).length)mForm.todos=true;save();keep();break}
+    case 'tdstdadd':{const x=($('fStdNew').value||'').trim();if(!x){$('fStdNew').focus();return}if(!todoL().includes(x))S.todoList.push(x);if(!stdL().includes(x))S.todoStd=stdL().concat([x]);if(mForm)mForm.todos=true;save();toast('In die Standard-Liste aufgenommen');keep();setTimeout(()=>{try{$('fStdNew').focus()}catch(e){}},30);break}
+    case 'tdsugt':{const ex=m.todos.find(y=>y.text===v);if(ex){if((ex.st&&ex.st!=='offen')||ex.done||ex.note||ex.who||ex.due){toast('Dieses To-do wurde schon bearbeitet – bitte unten in der Liste entfernen');keep();return}m.todos=m.todos.filter(y=>y!==ex)}else m.todos.push({id:uid(),text:v,due:'',done:false});save();keep();break}
+    case 'sugedit':sugEdit=!sugEdit;keep();break;
     case 'setst':{const i=findIt(m,v);i.st=b.dataset.s;save();keep();break}
     case 'iopen':openItem=openItem===v?null:v;keep();break;
     case 'imv':{const toMine=(m.items||[]).some(x=>x.id===v);const src=toMine?'items':'pitems',dst=toMine?'pitems':'items';m[dst]=m[dst]||[];
