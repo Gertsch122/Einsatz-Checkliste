@@ -499,7 +499,7 @@ const SEED={"title": "Einsatz-Checkliste", "nightFrom": 20, "dayFrom": 5, "catal
 const freshS=()=>Object.assign(blankS(),JSON.parse(JSON.stringify(SEED)));
 let S=LS.get('ck_data',null)?Object.assign(blankS(),LS.get('ck_data',null)):freshS();
 let themeMode=LS.get('ck_theme','auto');
-let colG=LS.get('ck_col',[]),logOpen=false,tdAcc=[],sugEdit=false;
+let colG=LS.get('ck_col',[]),logOpen=false,tdAcc=[],sugEdit=false,sugRen=null;
 const chevI=o=>`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">${o?'<path d="M6 9l6 6 6-6"/>':'<path d="M9 6l6 6-6 6"/>'}</svg>`;
 const stdL=()=>S.todoStd||[];
 function tdFold(key,title,sel,tot,body){const o=tdAcc.includes(key);return `<button class="acch${sel?' has':''}" type="button" data-a="tdacc" data-v="${esc(key)}" aria-expanded="${o}">${chevI(o)}<span class="at">${esc(title)}</span><span class="ac">${sel} / ${tot}</span></button>${o?body:''}`}
@@ -508,6 +508,15 @@ function srcTodos(f){if(!f.start)return null;
   if(f.start.startsWith('tpl:')){const t=(S.templates||[]).find(x=>'tpl:'+x.id===f.start);return t&&(t.todos||[]).length?{lbl:'Aus Vorlage „'+t.name+'“',list:(t.todos||[]).map(x=>({text:x,note:''}))}:null}
   if(f.start.startsWith('m:')){const o=S.missions.find(x=>'m:'+x.id===f.start);return o&&(o.todos||[]).length?{lbl:'Aus Einsatz „'+o.name+'“',list:o.todos.map(x=>({text:x.text,note:x.note||''}))}:null}
   return null}
+function sugRows(m){let r=todoL().map(x=>{const on=m.todos.some(y=>y.text===x);
+    if(sugEdit&&sugRen===x)return `<div class="arow" style="padding-left:12px;cursor:default;flex-wrap:wrap"><input class="field" id="sugRenIn" maxlength="160" value="${esc(x)}" style="flex:1;min-width:0"><button class="btn sm solid" type="button" data-a="sugrensave" data-v="${esc(x)}">Speichern</button><button class="btn sm" type="button" data-a="sugren" data-v="">Abbrechen</button></div>`;
+    if(!sugEdit)return tdRow('tdsugt',x,on);
+    return `<div class="arow" style="padding-left:12px;cursor:default"><label style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer"><input class="ack" type="checkbox" data-a="tdsugt" data-v="${esc(x)}"${on?' checked':''}><span class="an">${esc(x)}</span></label><button class="btn sm" type="button" data-a="sugren" data-v="${esc(x)}" aria-label="${esc(x)} umbenennen">✎</button><button class="btn sm danger" type="button" data-a="sugdel" data-v="${esc(x)}" aria-label="${esc(x)} löschen">✕</button></div>`}).join('');
+  if(!todoL().length)r+=`<p class="status" style="margin:8px 12px">Noch keine Vorschläge.</p>`;
+  r+=`<div class="adder" style="margin:8px 12px"><input class="field" id="sugNew" maxlength="160" placeholder="Neuer Vorschlag, z. B. Starlink abholen"><button class="btn" type="button" data-a="sugadd">Hinzufügen</button></div>`;
+  r+=`<div class="afoot"><button class="btn sm" type="button" data-a="sugedit">${sugEdit?'Fertig':'✎ Vorschläge bearbeiten'}</button></div>`;
+  if(sugEdit)r+=`<p class="status" style="margin:0 12px 10px">✎ umbenennen · ✕ aus den Vorschlägen löschen (bereits übernommene To-dos bleiben im Einsatz).</p>`;
+  return r}
 function formTodosHTML(f){f.srcOff=f.srcOff||[];f.tdPick=f.tdPick||[];const sd=stdL(),src=srcTodos(f);
   let h=`<div class="sec"><span class="lbl">To-dos für diesen Einsatz</span>`;
   h+=sd.length?`<label style="display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer"><input type="checkbox" id="fTodos" ${f.todos?'checked':''} style="width:22px;height:22px;accent-color:var(--ac)"> Standard-To-do-Liste übernehmen (${sd.length})</label>`
@@ -1092,7 +1101,7 @@ function viewTodo(){const m=curM();if(!m){$('view').innerHTML=noMission();return
     <label class="lbl" for="tdNote" style="margin-top:10px">Notiz (optional)</label><textarea class="field" id="tdNote" maxlength="1000" placeholder="z. B. Ansprechpartner, Telefonnummer, was noch fehlt"></textarea>
     <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="tdadd">Aufgabe hinzufügen</button></div>
     <span class="lbl" style="margin-top:16px">Vorschläge</span><div class="acc">${tdFold('sug','To-do-Vorschläge – anhaken zum Übernehmen',todoL().filter(x=>m.todos.some(y=>y.text===x)).length,todoL().length,
-      todoL().map(x=>tdRow('tdsugt',x,m.todos.some(y=>y.text===x))).join('')+`<div class="afoot"><button class="btn sm" type="button" data-a="sugedit">${sugEdit?'Fertig':'✎ Vorschläge verwalten'}</button></div>`+(sugEdit?`<div style="padding:0 12px 12px">${chipsHTML('todo',todoL().map(x=>({v:x,n:x,l:(m.todos.some(y=>y.text===x)?'✓ ':'')+x,on:m.todos.some(y=>y.text===x)})),'tdsug',{add:'Eigener Vorschlag',ph:'Aufgabe als Vorschlag merken'})}</div>`:''))}</div></div>
+      sugRows(m))}</div></div>
   ${sec('offen','⬜ Offen','Keine offenen Aufgaben.')}${sec('teil','⏳ Teilweise erledigt','Keine teilweise erledigten Aufgaben.')}${grp.erledigt.length?sec('erledigt','✅ Erledigt',''):''}
   <p class="status" id="syncState"></p>`;
   $('view').innerHTML=h;bindAdder();setStatus()}
@@ -1462,6 +1471,7 @@ function doEdit(){const key=edMode.key,old=edMode.v,nv=(($('edName')||{}).value|
     renameEverywhere(i=>{if(i.cat===addCat&&(i.sub||'')===addSub&&i.name===old)i.name=nv})}
   else if(key==='todo'){if(nv!==old&&todoL().includes(nv))return err('Diesen Vorschlag gibt es schon.');S.todoList=S.todoList.map(x=>x===old?nv:x);(S.missions||[]).forEach(m=>(m.todos||[]).forEach(t=>{if(t.text===old)t.text=nv}));(S.templates||[]).forEach(t=>{t.todos=(t.todos||[]).map(x=>x===old?nv:x)})}
   edMode={key:key,v:null};save();toast('Geändert');render()}
+$('view').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.target.id;const map={sugNew:'sugadd',sugRenIn:'sugrensave'};if(!map[id])return;e.preventDefault();const b=$('view').querySelector('[data-a="'+map[id]+'"]');if(b)b.click()});
 $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,v=b.dataset.v;const m=curM();
   if(view==='einsaetze'&&mForm)readForm();
   const y=window.scrollY,keep=()=>{render();window.scrollTo(0,y)};
@@ -1497,7 +1507,13 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
     case 'tdstd':{const had=stdL().includes(v);S.todoStd=had?stdL().filter(x=>x!==v):todoL().filter(x=>x===v||stdL().includes(x));if(mForm&&!had&&!stdL().filter(x=>x!==v).length)mForm.todos=true;save();keep();break}
     case 'tdstdadd':{const x=($('fStdNew').value||'').trim();if(!x){$('fStdNew').focus();return}if(!todoL().includes(x))S.todoList.push(x);if(!stdL().includes(x))S.todoStd=stdL().concat([x]);if(mForm)mForm.todos=true;save();toast('In die Standard-Liste aufgenommen');keep();setTimeout(()=>{try{$('fStdNew').focus()}catch(e){}},30);break}
     case 'tdsugt':{const ex=m.todos.find(y=>y.text===v);if(ex){if((ex.st&&ex.st!=='offen')||ex.done||ex.note||ex.who||ex.due){toast('Dieses To-do wurde schon bearbeitet – bitte unten in der Liste entfernen');keep();return}m.todos=m.todos.filter(y=>y!==ex)}else m.todos.push({id:uid(),text:v,due:'',done:false});save();keep();break}
-    case 'sugedit':sugEdit=!sugEdit;keep();break;
+    case 'sugedit':sugEdit=!sugEdit;sugRen=null;keep();break;
+    case 'sugren':sugRen=v||null;keep();if(sugRen)setTimeout(()=>{try{$('sugRenIn').focus()}catch(e){}},30);break;
+    case 'sugrensave':{const nv=($('sugRenIn').value||'').trim();if(!nv){toast('Bitte eine Bezeichnung eingeben');return}if(nv!==v&&todoL().includes(nv)){toast('Diesen Vorschlag gibt es schon');return}
+      S.todoList=todoL().map(x=>x===v?nv:x);S.todoStd=stdL().map(x=>x===v?nv:x);(S.missions||[]).forEach(mm=>(mm.todos||[]).forEach(t=>{if(t.text===v)t.text=nv}));(S.templates||[]).forEach(t=>{t.todos=(t.todos||[]).map(x=>x===v?nv:x)});
+      sugRen=null;save();toast('Geändert');keep();break}
+    case 'sugdel':S.todoList=todoL().filter(x=>x!==v);S.todoStd=stdL().filter(x=>x!==v);if(sugRen===v)sugRen=null;save();toast('Vorschlag gelöscht');keep();break;
+    case 'sugadd':{const x=($('sugNew').value||'').trim();if(!x){$('sugNew').focus();return}if(todoL().includes(x)){toast('Diesen Vorschlag gibt es schon');return}S.todoList.push(x);save();toast('Vorschlag angelegt – jetzt anhaken');keep();setTimeout(()=>{try{$('sugNew').focus()}catch(e){}},30);break}
     case 'setst':{const i=findIt(m,v);i.st=b.dataset.s;save();keep();break}
     case 'iopen':openItem=openItem===v?null:v;keep();break;
     case 'imv':{const toMine=(m.items||[]).some(x=>x.id===v);const src=toMine?'items':'pitems',dst=toMine?'pitems':'items';m[dst]=m[dst]||[];
