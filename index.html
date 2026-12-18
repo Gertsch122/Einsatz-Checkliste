@@ -578,7 +578,40 @@ const cnt=(m,k)=>allIt(m).filter(i=>i.st===k).length;
 const LK=()=>packFor==='mine'?'pitems':'items';
 const PL=m=>{if(!Array.isArray(m[LK()]))m[LK()]=[];return m[LK()]};
 const findIt=(m,id)=>allIt(m).find(x=>x.id===id);
-const myName=m=>((m&&m.shared&&m.shared.me)||S.name||(SES&&SES.user&&SES.user.email)||'Ich');
+let TEAM={ok:false,setup:true,me:LS.get('ck_teamme',null),admin:false,hasAdmin:true,pool:[],logins:[]},admOpen=false,poolPick=false,rmSelfAt=0,tdRmQ=null;
+const myName=m=>(TEAM.me||S.name||(SES&&SES.user&&SES.user.email)||'Ich');
+const onTeam=(m,n)=>(m.team||[]).some(t=>t&&t.name===n);
+const canEdit=m=>!m||!m.shared||!!m.shared.owner||(!!TEAM.me&&onTeam(m,TEAM.me));
+const RO_OK=new Set(['filt','grp','grpall','packfor','logtog','tdacc','iopen','pdf','pickm','todotab','rtpick','rxrun','rxmap','rxbrand','rxfocus','rtcopy','copyall','copybuy','openm']);
+const rpc=(fn,body)=>sbFetch('/rest/v1/rpc/'+fn,{method:'POST',body:JSON.stringify(body||{})});
+async function teamLoad(){if(!SES){TEAM.ok=false;return}
+  try{if(!await ensureSession())return;
+    try{await sbFetch('/rest/v1/team_logins?on_conflict=user_id',{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:SES.user.id,email:SES.user.email||'',seen_at:new Date().toISOString()})})}catch(e){}
+    TEAM.pool=(await sbFetch('/rest/v1/team_pool?select=name,user_id,sort&order=sort,name'))||[];
+    const mine=TEAM.pool.find(p=>p.user_id===SES.user.id);TEAM.me=mine?mine.name:null;LS.set('ck_teamme',TEAM.me);
+    const ad=(await sbFetch('/rest/v1/team_admins?select=user_id'))||[];TEAM.admin=ad.some(a=>a.user_id===SES.user.id);
+    TEAM.hasAdmin=TEAM.admin||!!(await rpc('team_has_admin'));
+    TEAM.logins=TEAM.admin?((await sbFetch('/rest/v1/team_logins?select=user_id,email,seen_at&order=email'))||[]):[];
+    TEAM.ok=true;TEAM.setup=true}
+  catch(e){TEAM.ok=false;if(/team_pool|team_admins|team_logins|team_has_admin|does not exist|PGRST20|404/i.test(String(e&&e.message||e)+' '+(e&&e.status)))TEAM.setup=false}}
+async function teamMigrate(){if(!TEAM.me||!SES||S.teamMig)return;let n=0;
+  for(const m of (S.missions||[]).filter(x=>!x.shared)){try{await shShare(m,true);n++}catch(e){}}
+  S.teamMig=true;save(true);if(n)toast(n+' bisherige Einsätze ins Team übernommen')}
+async function teamAll(){await teamLoad();await teamMigrate();await shSyncAll(true);refresh()}
+function teamBox(){if(!SES)return '';
+  if(!TEAM.setup)return `<div class="sec"><p class="status" style="margin:0">Team-Pool ist in Supabase noch nicht eingerichtet (SQL „team-pool.sql“ fehlt).</p></div>`;
+  if(!TEAM.ok)return '';
+  let h=`<div class="sec"><span class="lbl">Team</span>`;
+  if(!TEAM.hasAdmin)h+=`<p style="margin:0 0 10px">Die Team-Verwaltung ist noch nicht eingerichtet. Der Verwalter (Gertsch) tippt einmal hier:</p><button class="btn solid" type="button" data-a="claimadm">Ich bin Gertsch – Verwaltung übernehmen</button>`;
+  else if(!TEAM.me)h+=`<p style="margin:0">Du bist noch keinem Namen im Team zugeordnet. Bitte Gertsch, dich zuzuordnen.<br><span class="status">Dein Login: ${esc(SES.user.email||'')}</span></p>`;
+  else h+=`<p style="margin:0">Angemeldet im Team als <b>${esc(TEAM.me)}</b>${TEAM.admin?' · Verwalter':''}</p>`;
+  if(TEAM.admin){h+=`<div style="margin-top:10px"><button class="btn" type="button" data-a="admtog" aria-expanded="${admOpen}">${admOpen?'▾':'▸'} Team verwalten (${TEAM.pool.length} Namen)</button>`;
+    if(admOpen){const used=new Set(TEAM.pool.map(p=>p.user_id).filter(Boolean));
+      h+=`<p class="status">Jeder Kollege meldet sich einmal mit seiner E-Mail an. Danach erscheint sein Login hier und du ordnest ihn dem Namen zu.</p><div class="acc">`;
+      TEAM.pool.forEach(p=>{h+=`<div class="arow" style="padding-left:12px;cursor:default;gap:8px"><span class="an" style="flex:0 0 78px">${esc(p.name)}</span><select class="field" data-adm="${esc(p.name)}" style="flex:1;min-width:0;padding:8px" aria-label="Login für ${esc(p.name)}"><option value="">— nicht zugeordnet —</option>${TEAM.logins.map(l=>`<option value="${l.user_id}"${l.user_id===p.user_id?' selected':''}>${esc(l.email)}${l.user_id!==p.user_id&&used.has(l.user_id)?' (vergeben)':''}</option>`).join('')}</select>${p.user_id?'':`<button class="btn sm danger" type="button" data-a="admrm" data-v="${esc(p.name)}" aria-label="${esc(p.name)} löschen">✕</button>`}</div>`});
+      h+=`</div><div class="adder" style="margin-top:10px"><input class="field" id="admNew" maxlength="30" placeholder="Neuer Name"><button class="btn" type="button" data-a="admadd">Hinzufügen</button></div>`}
+    h+=`</div>`}
+  return h+`</div>`}
 function prog(m){const n=need(m).length,p=cnt(m,'gepackt');return {n,p,pct:n?Math.round(p*100/n):0}}
 function when(m){const t=today();if(!m.from)return '';if(m.from>t){const d=dayDiff(m.from,t);return d===1?'morgen Abreise':'noch '+d+' Tage bis Abreise'}
   if(!m.to||m.to>=t){const d=dayDiff(t,m.from)+1;const all=m.to?dayDiff(m.to,m.from)+1:0;return 'läuft · Tag '+d+(all?' von '+all:'')}return 'beendet'}
@@ -624,7 +657,7 @@ function deErr(e){const m=String(e&&e.message||e);
   if(e&&e.net||/failed to fetch|networkerror|load failed/i.test(m))return 'Keine Verbindung zum Server ('+SB_URL.replace('https://','')+'). Mögliche Ursachen: kein Internet, Supabase-Projekt pausiert, VPN/Werbeblocker. Technisch: '+(e&&e.raw||m);
   return m}
 const store={cloud:false,timer:null,busy:false,again:false,
-  init(){return this.pull().then(()=>shSyncAll(true))},
+  init(){return this.pull().then(()=>teamAll())},
   async pull(){if(!SES){setStatus();return}
     if(!await ensureSession()){setStatus();return}
     if(LS.get('ck_dirty',false)){await this.push();return}
@@ -676,11 +709,11 @@ async function afterLogin(){hideLogin();LS.set('ck_localOnly',false);toast('Ange
       if(had){mergeAll(c,S)}S=c;LS.set('ck_data',S);if(had)store.save();else LS.set('ck_dirty',false);store.cloud=true}
     else store.save()}
   catch(e){LS.set('ck_dirty',true)}
-  applyTheme();renderProfile();render();setStatus()}
+  applyTheme();renderProfile();render();setStatus();teamAll()}
 async function logout(){
   if(LS.get('ck_dirty',false)&&!window.confirm('Einige Änderungen sind noch nicht online gespeichert und gehen beim Abmelden verloren. Trotzdem abmelden?'))return;
   try{if(SES)await sbFetch('/auth/v1/logout',{method:'POST'})}catch(e){}
-  setSession(null);LS.set('ck_data',null);LS.set('ck_dirty',false);LS.set('ck_localOnly',false);
+  setSession(null);TEAM={ok:false,setup:true,me:null,admin:false,hasAdmin:true,pool:[],logins:[]};LS.set('ck_teamme',null);LS.set('ck_data',null);LS.set('ck_dirty',false);LS.set('ck_localOnly',false);
   S=freshS();mForm=null;store.cloud=false;openProfile(false);applyTheme();renderProfile();if(location.hash!=='#einsaetze')location.hash='#einsaetze';else render();showLogin()}
 $('aLogin').addEventListener('click',async()=>{const mail=$('aMail').value.trim(),pw=$('aPw').value;
   if(authMode==='reset'){if(pw.length<8)return setAErr('Bitte mindestens 8 Zeichen eingeben.');aBusy(true);
@@ -766,19 +799,15 @@ function noMission(){return `<div class="empty"><p>Noch kein Einsatz angelegt.</
 function viewEinsaetze(){if(mForm)return viewForm();
   const act=actM(),cl=(S.missions||[]).filter(m=>m.closed);
   let h=`<div class="sec"><button class="btn solid big" type="button" data-a="newm">+ Neuer Einsatz</button>
-    <div class="row" style="margin-top:10px"><button class="btn" type="button" data-a="jointog" aria-expanded="${joinOpen}">👥 Einsatz beitreten (Code)</button></div>
-    ${joinOpen?`<div class="edbox"><p style="margin:0 0 10px">Code vom Einsatzleiter eingeben. Danach siehst du die gemeinsame Packliste und die To-dos.</p><label class="lbl" for="jCode">Code</label><input class="field" id="jCode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="z. B. K7M4QX" style="text-transform:uppercase;letter-spacing:.2em">
-      <label class="lbl" for="jName" style="margin-top:10px">Dein Name im Team</label><input class="field" id="jName" maxlength="40" value="${esc(S.name||'')}">
-      <p class="err" id="jErr" hidden></p><div class="row" style="margin-top:10px"><button class="btn solid" type="button" id="jGo" data-a="shjoin">Beitreten</button><button class="btn" type="button" data-a="jointog">Abbrechen</button></div>
-      ${SES?'':'<p class="status">Zum Beitreten musst du angemeldet sein.</p>'}</div>`:''}</div>`;
+    </div>`+teamBox();
   if(!act.length&&!cl.length)h+=`<div class="empty"><p>Noch kein Einsatz angelegt.</p><p>Ein Einsatz hat Destinationen, einen Zeitraum, eine Packliste mit Status und eine To-do-Liste. Vorlagen sparen dir beim nächsten Mal die Arbeit.</p></div>`;
   const card=m=>{const p=prog(m),ot=openTodos(m).length,od=overdue(m).length,b=cnt(m,'besorgen');
-    return `<div class="wcard${m.id===S.cur?' curcard':''}"><h3><span>${esc(m.name)}${m.shared?'<span class="pers">TEAM</span>':''}</span><span style="color:var(--ac);white-space:nowrap">${p.pct} %</span></h3>
+    return `<div class="wcard${m.id===S.cur?' curcard':''}"><h3><span>${esc(m.name)}${m.shared?'<span class="pers">TEAM</span>':''}${m.shared&&!canEdit(m)?'<span class="pers">NUR ANSICHT</span>':''}</span><span style="color:var(--ac);white-space:nowrap">${p.pct} %</span></h3>
       <p>${esc(destTxt(m))}</p><p>${m.from?esc(fmtD(m.from))+(m.to?' – '+esc(fmtD(m.to)):''):'Kein Zeitraum'}${when(m)?' · <span style="color:var(--ftx)">'+esc(when(m))+'</span>':''}</p>
-      <div style="margin-top:10px">${progBar(m)}</div>
+      ${m.shared&&(m.team||[]).length?`<p>👥 ${m.team.map(t=>esc(t.name)).join(' · ')}</p>`:''}<div style="margin-top:10px">${progBar(m)}</div>
       <p>${b?'<span style="color:var(--bad)">🛒 '+b+' zu besorgen</span> · ':''}📦 ${cnt(m,'besorgt')} besorgt · ⬜ ${cnt(m,'offen')} offen · To-dos: ${ot} offen${teilTodos(m).length?' (davon '+teilTodos(m).length+' teilweise)':''}${od?' · <span style="color:var(--bad)">'+od+' überfällig</span>':''}</p>
       ${(m.trips||[]).length?`<p>🚗 ${m.trips.map(t=>{const bs=borders(t);return esc(t.name)+': '+bs.filter(b=>b.x.at).length+'/'+bs.length+' Grenzen'}).join(' · ')}</p>`:''}
-      <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="openm" data-v="${m.id}">Packliste öffnen</button><button class="btn" type="button" data-a="editm" data-v="${m.id}">Bearbeiten</button></div></div>`};
+      <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="openm" data-v="${m.id}">Packliste öffnen</button>${canEdit(m)?`<button class="btn" type="button" data-a="editm" data-v="${m.id}">Bearbeiten</button>`:''}</div></div>`};
   if(act.length)h+=`<div class="sec"><span class="lbl">Aktive Einsätze (${act.length})</span>${act.map(card).join('')}</div>`;
   if(cl.length)h+=`<div class="sec"><button class="btn" type="button" data-a="togclosed">${showClosed?'▾':'▸'} Abgeschlossene Einsätze (${cl.length})</button>${showClosed?'<div style="margin-top:10px">'+cl.sort((a,b)=>(b.from||'').localeCompare(a.from||'')).map(card).join('')+'</div>':''}</div>`;
   const tp=S.templates||[];
@@ -793,6 +822,8 @@ function viewEinsaetze(){if(mForm)return viewForm();
   $('sN').addEventListener('change',e=>{S.nightFrom=+e.target.value;save();applyTheme()});
   $('sD').addEventListener('change',e=>{S.dayFrom=+e.target.value;save();applyTheme()});
   $('impFile').addEventListener('change',importBackup);
+  $('view').querySelectorAll('[data-adm]').forEach(x=>x.addEventListener('change',async()=>{x.disabled=true;try{await rpc('admin_assign',{p_name:x.dataset.adm,p_user:x.value||null});toast(x.value?'Zugeordnet':'Zuordnung entfernt');await teamAll()}catch(e){toast(teamErr(e));render()}}));
+  if($('admNew'))$('admNew').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('view').querySelector('[data-a="admadd"]').click()}});
   if($('tName'))$('tName').addEventListener('input',e=>{tplEd.name=e.target.value});
   $('view').querySelectorAll('[data-ttog]').forEach(cb=>cb.addEventListener('change',()=>{const k=cb.dataset.ttog;if(cb.checked)tplEd.sel[k]={};else delete tplEd.sel[k];const y=window.scrollY;render();window.scrollTo(0,y)}));
   $('view').querySelectorAll('[data-ttd]').forEach(cb=>cb.addEventListener('change',()=>{const x=cb.dataset.ttd;tplEd.todos=tplEd.todos.filter(t=>t!==x);if(cb.checked)tplEd.todos.push(x);const y=window.scrollY;render();window.scrollTo(0,y)}));
@@ -837,10 +868,7 @@ function viewForm(){const f=mForm,isNew=!f.id;const others=(S.missions||[]).filt
     <div id="fNewCWrap" ${f.c==='__new'?'':'hidden'} style="margin-top:10px"><label class="lbl" for="fNewC">Eigenes Land</label><input class="field" id="fNewC" maxlength="60" value="${esc(f.newC||'')}"></div>
     <div id="fNewCityWrap" ${f.city==='__new'?'':'hidden'} style="margin-top:10px"><label class="lbl" for="fNewCity">Eigene Stadt</label><input class="field" id="fNewCity" maxlength="60" value="${esc(f.newCity||'')}"></div>
     <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="dadd">+ Destination hinzufügen</button>${f.c&&f.c!=='__new'?`<button class="btn" type="button" data-a="dtop">${isTop?'★ Aus häufigen Zielen entfernen':'☆ Zu häufigen Zielen'}</button>`:''}</div></div>
-  <div class="sec"><span class="lbl">Beamte im Einsatz</span>
-    ${f.team.length?`<div class="row" style="margin-bottom:10px">${f.team.map((t,i)=>`<button class="chip on" type="button" data-a="tmrm" data-v="${i}" aria-label="${esc(t.name)} entfernen">${esc(t.name)} ×</button>`).join('')}</div>`:'<p class="status" style="margin:0 0 10px">Noch keine Beamten eingetragen.</p>'}
-    <div class="adder" style="margin-top:0"><input class="field" id="fTeam" maxlength="40" placeholder="Name, z. B. J. Muster" autocomplete="off"><button class="btn solid" type="button" data-a="tmadd">Hinzufügen</button></div>
-    <p class="status">Namen frei eintragen. Bei Aufgaben kannst du einen Beamten als zuständig wählen.</p></div>
+  ${TEAM.pool.length?poolSec(f):freeTeamSec(f)}
   <div class="sec"><span class="lbl">Zeitraum</span><div class="grid2">
     <div><label class="lbl" for="fFrom">Von</label><input class="field" type="date" id="fFrom" value="${esc(f.from)}"></div>
     <div><label class="lbl" for="fTo">Bis</label><input class="field" type="date" id="fTo" value="${esc(f.to)}"></div></div>
@@ -855,7 +883,7 @@ function viewForm(){const f=mForm,isNew=!f.id;const others=(S.missions||[]).filt
   ${isNew?'':shareSec(f)}
   ${isNew?'':`<div class="sec"><span class="lbl">Weitere Aktionen</span>
     <div class="adder" style="margin-top:0"><input class="field" id="fTpl" maxlength="60" placeholder="Name der Vorlage" value="${esc(f.name)}"><button class="btn" type="button" data-a="fastpl">Als Vorlage speichern</button></div>
-    <div class="row" style="margin-top:10px"><button class="btn" type="button" data-a="fclose">${f.closed?'Wieder aktivieren':'Einsatz abschließen'}</button><button class="btn danger" type="button" data-a="fdel">Einsatz löschen …</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn" type="button" data-a="fclose">${f.closed?'Wieder aktivieren':'Einsatz abschließen'}</button>${(()=>{const mm=S.missions.find(x=>x.id===f.id);return !mm||!mm.shared||mm.shared.owner})()?`<button class="btn danger" type="button" data-a="fdel">Einsatz löschen …</button>`:'<span class="status" style="align-self:center">Löschen kann nur der Ersteller.</span>'}</div>
     ${confirmDel?`<p style="color:var(--warn);margin:12px 0 8px">Einsatz „${esc(f.name)}“ mit Packliste und To-dos endgültig löschen?</p><div class="row"><button class="btn danger" type="button" data-a="fdelgo">Endgültig löschen</button><button class="btn" type="button" data-a="fdelno">Abbrechen</button></div>`:''}</div>`}`;
   $('fC').addEventListener('change',e=>{readForm();f.c=e.target.value;f.city='';render()});
   if($('fStart'))$('fStart').addEventListener('change',()=>{readForm();f.srcOff=[];const y=window.scrollY;render();window.scrollTo(0,y)});
@@ -863,18 +891,23 @@ function viewForm(){const f=mForm,isNew=!f.id;const others=(S.missions||[]).filt
   if($('fStdNew'))$('fStdNew').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('view').querySelector('[data-a="tdstdadd"]').click()}});
   $('fCity').addEventListener('change',e=>{readForm();f.city=e.target.value;$('fNewCityWrap').hidden=f.city!=='__new';if(f.city==='__new')$('fNewCity').focus()});
   if(f.c==='__new'&&!f.newC)setTimeout(()=>{try{$('fNewC').focus()}catch(e){}},30)}
+function freeTeamSec(f){return `<div class="sec"><span class="lbl">Beamte im Einsatz</span>
+    ${f.team.length?`<div class="row" style="margin-bottom:10px">${f.team.map((t,i)=>`<button class="chip on" type="button" data-a="tmrm" data-v="${i}" aria-label="${esc(t.name)} entfernen">${esc(t.name)} ×</button>`).join('')}</div>`:'<p class="status" style="margin:0 0 10px">Noch keine Beamten eingetragen.</p>'}
+    <div class="adder" style="margin-top:0"><input class="field" id="fTeam" maxlength="40" placeholder="Name, z. B. J. Muster" autocomplete="off"><button class="btn solid" type="button" data-a="tmadd">Hinzufügen</button></div>
+    <p class="status">Namen frei eintragen. Bei Aufgaben kannst du einen Beamten als zuständig wählen.</p></div>`}
+function poolSec(f){const names=f.team.map(t=>t.name);
+  return `<div class="sec"><span class="lbl">Kollegen im Einsatz (${names.length})</span>
+    <p class="status" style="margin:0 0 8px">Antippen zum Hinzufügen oder Entfernen. Eingetragene Kollegen können alles bearbeiten, alle anderen sehen den Einsatz nur an.</p>
+    <div class="row" style="gap:6px">${TEAM.pool.map(p=>{const on=names.includes(p.name);return `<button class="chip${on?' on':''}" type="button" data-a="tmpool" data-v="${esc(p.name)}" aria-pressed="${on}">${on?'✓ ':''}${esc(p.name)}${p.name===TEAM.me?' (du)':''}</button>`}).join('')}
+    ${f.team.map((t,i)=>TEAM.pool.some(p=>p.name===t.name)?'':`<button class="chip on" type="button" data-a="tmrm" data-v="${i}" aria-label="${esc(t.name)} entfernen">${esc(t.name)} ×</button>`).join('')}</div></div>`}
 function shareSec(f){const m=S.missions.find(x=>x.id===f.id);if(!m)return '';
-  if(!m.shared)return `<div class="sec"><span class="lbl">Gemeinsam bearbeiten</span><p style="margin:0 0 10px">Gib den Einsatz für dein Team frei. Jeder Beamte meldet sich mit seinem eigenen Konto an und tritt mit dem Code bei. Die gemeinsame Packliste und die To-dos bearbeiten alle zusammen, die persönliche Liste sieht jeder nur für sich.</p>
-    ${SES?`<button class="btn solid" type="button" data-a="shshare">Einsatz für Team freigeben</button>`:`<button class="btn" type="button" data-g="login">Zum Teilen anmelden</button>`}<p class="status">Vorher Änderungen oben speichern.</p></div>`;
-  return `<div class="sec"><span class="lbl">Gemeinsam bearbeiten</span>${teamHTML(m)}
-    <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="shinv">Einladung kopieren</button><button class="btn" type="button" data-a="shsync">Jetzt abgleichen</button><button class="btn danger" type="button" data-a="shend">${m.shared.owner?'Freigabe beenden …':'Einsatz verlassen …'}</button></div>
-    ${shConfirm?`<p style="color:var(--warn);margin:12px 0 8px">${m.shared.owner?'Freigabe beenden? Die anderen Beamten verlieren den Zugriff. Dein Einsatz bleibt bei dir erhalten.':'Einsatz verlassen? Er wird von deinem Gerät entfernt, deine persönliche Liste dazu auch.'}</p><div class="row"><button class="btn danger" type="button" data-a="shendgo">Ja</button><button class="btn" type="button" data-a="shendno">Abbrechen</button></div>`:''}
-    <textarea class="field" id="msgBox" hidden readonly style="margin-top:10px"></textarea></div>`}
+  if(!m.shared)return TEAM.me&&SES?`<div class="sec"><span class="lbl">Team</span><p style="margin:0 0 10px">Dieser Einsatz ist noch nicht im Team sichtbar.</p><button class="btn solid" type="button" data-a="shshare">Für das Team freigeben</button><p class="status">Vorher Änderungen oben speichern.</p></div>`:'';
+  return `<div class="sec"><span class="lbl">Team</span><p class="status" style="margin:0 0 8px">Alle Kollegen sehen diesen Einsatz. Bearbeiten können nur die oben eingetragenen.${m.shared.at?' · abgeglichen '+esc(m.shared.at.slice(11,16)):''}</p><div class="row"><button class="btn" type="button" data-a="shsync">Jetzt abgleichen</button></div></div>`}
 function readForm(){const f=mForm;if(!f||!$('fName'))return;f.name=$('fName').value;f.from=$('fFrom').value;f.to=$('fTo').value;f.note=$('fNote').value;
   if($('fC'))f.c=$('fC').value;if($('fCity'))f.city=$('fCity').value;if($('fNewC'))f.newC=$('fNewC').value;if($('fNewCity'))f.newCity=$('fNewCity').value;
   if($('fStart'))f.start=$('fStart').value;if($('fTodos'))f.todos=$('fTodos').checked}
 function formFrom(m){return m?{id:m.id,team:clone(m.team||[]),name:m.name,dest:clone(m.dest||[]),from:m.from||'',to:m.to||'',note:m.note||'',closed:!!m.closed,c:'',city:''}
-  :{id:null,team:[],name:'',dest:[],from:'',to:'',note:'',c:'',city:'',start:(S.templates||[]).length?'tpl:'+S.templates[0].id:'leer',todos:stdL().length>0,srcOff:[],tdPick:[]}}
+  :{id:null,team:TEAM.me?[{id:uid(),name:TEAM.me}]:[],name:'',dest:[],from:'',to:'',note:'',c:'',city:'',start:(S.templates||[]).length?'tpl:'+S.templates[0].id:'leer',todos:stdL().length>0,srcOff:[],tdPick:[]}}
 function addDest(){const f=mForm;let c=f.c==='__new'?(f.newC||'').trim():f.c;let city=f.city==='__new'?(f.newCity||'').trim():f.city;
   if(!c){toast('Bitte ein Land wählen');return}
   if(f.c==='__new'&&!GEO[c]&&!(S.countries||[]).includes(c)){S.countries=(S.countries||[]).concat([c])}
@@ -892,7 +925,7 @@ function saveForm(){const f=mForm;readForm();
     else if(f.start.startsWith('tpl:')){const t=(S.templates||[]).find(x=>'tpl:'+x.id===f.start);if(t){t.items.forEach(i=>m.items.push(newItem(i.cat,i.sub,i.name,{qty:i.qty,note:i.note})));(t.todos||[]).filter(x=>!(f.srcOff||[]).includes(x)).forEach(x=>m.todos.push({id:uid(),text:x,due:'',done:false}))}}
     else if(f.start.startsWith('m:')){const o=S.missions.find(x=>'m:'+x.id===f.start);if(o){o.items.forEach(i=>m.items.push(newItem(i.cat,i.sub,i.name,{qty:i.qty,serial:i.serial,note:i.note})));o.todos.filter(x=>!(f.srcOff||[]).includes(x.text)).forEach(x=>m.todos.push({id:uid(),text:x.text,due:'',note:x.note||'',st:'offen',done:false}))}}
     (f.todos?stdL():[]).concat(f.tdPick||[]).forEach(x=>{if(!m.todos.some(y=>y.text===x))m.todos.push({id:uid(),text:x,due:'',done:false})});
-    S.missions=(S.missions||[]).concat([m]);S.cur=m.id;toast('Einsatz angelegt');mForm=null;save();location.hash='packliste';return}
+    S.missions=(S.missions||[]).concat([m]);S.cur=m.id;toast('Einsatz angelegt');mForm=null;save();if(TEAM.me&&SES)shShare(m,true);location.hash='packliste';return}
   mForm=null;save();render()}
 function addDestSilent(){const f=mForm;const c=f.c==='__new'?f.newC.trim():f.c;const city=f.city==='__new'?(f.newCity||'').trim():f.city;
   if(f.c==='__new'&&!GEO[c]&&!(S.countries||[]).includes(c))S.countries=(S.countries||[]).concat([c]);
@@ -933,6 +966,7 @@ function logHTML(m){const lg=(m.log||[]).filter(e=>e.t>=Date.now()-LOG_DAYS*864e
         h+=`<div class="logr"><span class="lt">${pad(d.getHours())}:${pad(d.getMinutes())}</span><span><b>${esc(e.who)}</b> · ${esc(e.txt)}${e.n>1?' ('+e.n+'×)':''}</span></div>`});
       h+=`</div>`}}
   return h+`</div>`}
+function teamErr(e){const t=String(e&&e.message||e);if(/not_admin/.test(t))return 'Nur der Verwalter darf das.';if(/admin_exists/.test(t))return 'Es gibt schon einen Verwalter.';if(/name_assigned/.test(t))return 'Name ist noch einem Login zugeordnet – zuerst Zuordnung entfernen.';if(/name_exists|duplicate/.test(t))return 'Diesen Namen gibt es schon.';if(/does not exist|PGRST20|404/.test(t))return 'Team-Pool in Supabase noch nicht eingerichtet.';return deErr(e)}
 function shErr(e){const t=String(e&&e.message||e);if(/relation .*does not exist|shared_missions|mission_members|join_mission|404|PGRST20/i.test(t))return 'Die Team-Funktion ist in Supabase noch nicht eingerichtet (SQL-Block fehlt).';if(/code_not_found/.test(t))return 'Diesen Code gibt es nicht. Bitte prüfen.';return deErr(e)}
 async function shSync(m,quiet){if(!SES||!m.shared||m.shared.lost)return false;
   if(!await ensureSession())return false;
@@ -943,8 +977,15 @@ async function shSync(m,quiet){if(!SES||!m.shared||m.shared.lost)return false;
   const newLog=(m._plog||[]).concat(shDiffLog(m,base,loc,lm,now));
   for(let at=0;at<4;at++){
     const rows=await sbFetch('/rest/v1/shared_missions?id=eq.'+m.shared.id+'&select=data,version,code,owner');
-    if(!rows||!rows.length){m.shared.lost=true;save();if(!quiet)toast('Der gemeinsame Einsatz ist nicht mehr verfügbar.');return false}
-    const R=rows[0].data||{},rv=rows[0].version;const dels=Object.assign({},R.dels||{});
+    if(!rows||!rows.length){if(!TEAM.me&&!m.shared.owner)return false;m.shared.lost=true;return true}
+    const R=rows[0].data||{},rv=rows[0].version;
+    const isOwner=rows[0].owner===SES.user.id;const rTeam=(R.team||[]).filter(t=>t&&!(R.dels&&R.dels[t.id]>=(t.u||0)));
+    if(!isOwner&&!(TEAM.me&&rTeam.some(t=>t.name===TEAM.me))){const before=shLocalJSON(m)+JSON.stringify(m.log||[]);
+      SH_KINDS.forEach(k=>{m[k]=(R[k]||[]).filter(r=>r&&r.id&&!(R.dels&&R.dels[r.id]>=(r.u||0))).map(r=>{const o=Object.assign({},r);delete o.u;return o})});
+      const mt=R.meta||{};['name','dest','from','to','note'].forEach(k=>{if(mt[k]!==undefined)m[k]=mt[k]});m.closed=!!mt.closed;m.log=R.log||[];m._plog=[];m._mv=[];
+      m.shared.owner=false;m.shared.at=nowLocal();
+      const nb={recs:{},dels:R.dels||{},meta:{s:JSON.stringify(shMeta(m)),u:mt.u||0}};SH_KINDS.forEach(k=>{nb.recs[k]={};(R[k]||[]).forEach(r=>{if(r&&r.id)nb.recs[k][r.id]={s:shStrip(r),u:r.u||0}})});m._base=nb;
+      return shLocalJSON(m)+JSON.stringify(m.log)!==before}const dels=Object.assign({},R.dels||{});
     Object.entries(ldels).forEach(([id,t])=>{if(!dels[id]||dels[id]<t)dels[id]=t});
     const cut=now-60*864e5;Object.keys(dels).forEach(id=>{if(dels[id]<cut)delete dels[id]});
     const out={dels};
@@ -968,22 +1009,26 @@ async function shSync(m,quiet){if(!SES||!m.shared||m.shared.lost)return false;
     return shLocalJSON(m)!==before||logChg}
   if(!quiet)toast('Gleichzeitige Änderungen – bitte gleich nochmal versuchen');return false}
 let shTimer=null;
-function shSchedule(ms){if(!SES||!(S.missions||[]).some(m=>m.shared&&!m.shared.lost))return;clearTimeout(shTimer);shTimer=setTimeout(shSyncAll,ms||1500)}
+function shSchedule(ms){if(!SES)return;clearTimeout(shTimer);shTimer=setTimeout(shSyncAll,ms||1500)}
 async function shSyncAll(quiet){if(shBusy){shAgain=true;return}shBusy=true;let changed=false;
-  try{for(const m of (S.missions||[]).filter(x=>x.shared&&!x.shared.lost)){try{if(await shSync(m,true))changed=true}catch(e){}}}finally{shBusy=false}
+  try{if(SES&&(TEAM.me||TEAM.admin)&&await ensureSession()){try{const list=(await sbFetch('/rest/v1/shared_missions?select=id'))||[];const ids=new Set(list.map(r=>r.id));
+      const have=new Set((S.missions||[]).filter(x=>x.shared).map(x=>x.shared.id));
+      list.forEach(r=>{if(!have.has(r.id)){S.missions=(S.missions||[]).concat([{id:'sh_'+r.id,name:'Team-Einsatz',dest:[],from:'',to:'',note:'',created:today(),closed:false,items:[],todos:[],trips:[],team:[],pitems:[],shared:{id:r.id,owner:false}}]);changed=true}});
+      (S.missions||[]).forEach(x=>{if(x.shared&&x._base&&!ids.has(x.shared.id))x.shared.lost=true})}catch(e){}}
+    for(const m of (S.missions||[]).filter(x=>x.shared&&!x.shared.lost)){try{if(await shSync(m,true))changed=true}catch(e){}}
+    const gone=(S.missions||[]).filter(x=>x.shared&&x.shared.lost);if(gone.length){S.missions=S.missions.filter(x=>!gone.includes(x));if(gone.some(g=>g.id===S.cur))S.cur=null;changed=true}}finally{shBusy=false}
   if(changed){store.save(true);const ae=document.activeElement;if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&$('view').contains(ae)))refresh()}
   if(shAgain){shAgain=false;shSchedule(1500)}setStatus()}
 setInterval(()=>{if(document.visibilityState==='visible')shSyncAll(true)},20000);
 const CODEABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode=()=>Array.from({length:6},()=>CODEABC[Math.floor(Math.random()*CODEABC.length)]).join('');
-async function shShare(m){if(!SES){showLogin('Zum Teilen bitte anmelden.');return}
-  const me=(S.name||'').trim()||(SES.user.email||'').split('@')[0];
+async function shShare(m,silent){if(!SES){if(!silent)showLogin('Zum Teilen bitte anmelden.');return}
+  const me=TEAM.me||(S.name||'').trim()||(SES.user.email||'').split('@')[0];
   try{let row=null;for(let i=0;i<4&&!row;i++){try{const r=await sbFetch('/rest/v1/shared_missions',{method:'POST',headers:{'Prefer':'return=representation'},body:JSON.stringify({code:newCode(),data:{}})});row=r&&r[0]}catch(e){if(e.status!==409)throw e}}
     if(!row)throw new Error('Code konnte nicht erzeugt werden');
-    await sbFetch('/rest/v1/mission_members',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify({mission_id:row.id,name:me})});
-    m.shared={id:row.id,code:row.code,owner:true,me};m._base=null;m._plog=[{id:uid(),t:Date.now(),who:me,txt:'Einsatz für das Team freigegeben'}];m.team=m.team||[];if(!m.team.some(t=>t.name===me))m.team.push({id:uid(),name:me});
-    await shSync(m);save();toast('Einsatz freigegeben – Code '+row.code);render()}
-  catch(e){toast(shErr(e))}}
+    m.shared={id:row.id,code:row.code,owner:true,me};m._base=null;m._plog=[{id:uid(),t:Date.now(),who:me,txt:'Einsatz im Team angelegt'}];m.team=m.team||[];if(!m.team.some(t=>t.name===me))m.team.push({id:uid(),name:me});
+    await shSync(m,silent);save();if(!silent){toast('Einsatz fürs Team freigegeben');render()}}
+  catch(e){if(silent)throw e;toast(shErr(e))}}
 async function shJoin(){const code=($('jCode').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,''),name=($('jName').value||'').trim();const el=$('jErr');
   const err=t=>{el.textContent=t;el.hidden=false};if(!SES){showLogin('Zum Beitreten bitte anmelden.');return}
   if(code.length<6)return err('Bitte den 6-stelligen Code eingeben.');if(!name)return err('Bitte deinen Namen eingeben.');
@@ -997,8 +1042,12 @@ async function shJoin(){const code=($('jCode').value||'').trim().toUpperCase().r
 async function shLeave(m){try{if(m.shared.owner&&!m.shared.lost)await sbFetch('/rest/v1/shared_missions?id=eq.'+m.shared.id,{method:'DELETE'});
     else if(!m.shared.lost)await sbFetch('/rest/v1/mission_members?mission_id=eq.'+m.shared.id+'&user_id=eq.'+SES.user.id,{method:'DELETE'})}catch(e){toast(shErr(e));return false}return true}
 function inviteText(m){return 'Einladung zum gemeinsamen Einsatz „'+m.name+'“ in der Einsatz-Checkliste.\n1. App öffnen: '+SITE+'\n2. Anmelden oder registrieren\n3. Einsätze → „Einsatz beitreten“ → Code: '+m.shared.code}
-function teamHTML(m){if(!m.shared)return '';const mem=m.members||[];
-  return `<div class="shbox"><b>👥 Gemeinsamer Einsatz</b> · Code <span class="code">${esc(m.shared.code)}</span>${m.shared.lost?' · <span style="color:var(--bad)">nicht mehr verfügbar</span>':''}<br><span class="status" style="margin:0">${mem.length?mem.length+' beigetreten: '+mem.map(x=>esc(x.name)).join(', '):'Noch niemand beigetreten'}${m.shared.at?' · abgeglichen '+esc(m.shared.at.slice(11,16)):''}</span>${logHTML(m)}</div>`}
+function teamHTML(m){if(!m.shared)return '';const ed=canEdit(m);const names=(m.team||[]).map(t=>t.name);
+  let h=`<div class="shbox"><b>👥 Team-Einsatz</b>${ed?'':' · <b style="color:var(--warn)">👁 Nur Ansicht</b>'} <span class="status" style="margin:0">· ${names.length} im Einsatz${m.shared.at?' · abgeglichen '+esc(m.shared.at.slice(11,16)):''}</span>
+    <div class="row" style="margin:8px 0 0;gap:6px">${names.length?names.map(n=>ed?`<button class="chip on" type="button" data-a="tmx" data-v="${esc(n)}" aria-label="${esc(n)} aus dem Einsatz entfernen">${esc(n)}${n===TEAM.me?' (du)':''} ✕</button>`:`<span class="chip on" style="cursor:default">${esc(n)}</span>`).join(''):'<span class="status" style="margin:0">Noch niemand eingetragen.</span>'}${ed&&TEAM.pool.length?`<button class="chip" type="button" data-a="tmplus" aria-expanded="${poolPick}">${poolPick?'Fertig':'+ Kollegen'}</button>`:''}</div>`;
+  if(ed&&poolPick){const rest=TEAM.pool.map(p=>p.name).filter(n=>!names.includes(n));h+=`<div class="row" style="margin-top:8px;gap:6px">${rest.map(n=>`<button class="chip" type="button" data-a="tmpadd" data-v="${esc(n)}">+ ${esc(n)}</button>`).join('')||'<span class="status" style="margin:0">Alle Kollegen sind schon eingetragen.</span>'}</div>`}
+  if(!ed)h+=`<p class="status" style="margin:6px 0 0">Du siehst alles, bearbeiten können nur die eingetragenen Kollegen.</p>`;
+  return h+logHTML(m)+`</div>`}
 
 /* ---------- PACKLISTE ---------- */
 function groupsOf(m,items){const order=catsL().concat(Array.from(new Set(items.map(i=>i.cat))).filter(c=>!catsL().includes(c)));
@@ -1025,7 +1074,7 @@ function viewPackliste(){const m=curM();if(!m){$('view').innerHTML=noMission();r
             <label class="lbl" for="in_${i.id}" style="margin-top:10px">Beschreibung</label><input class="field" id="in_${i.id}" data-in="${i.id}" maxlength="200" value="${esc(i.note)}" placeholder="z. B. Modell, Größe, bei Kamerad X abholen">
             <p class="status" style="margin-top:6px">Änderungen hier gelten nur für diesen Einsatz. Für alle Einsätze: unten bei „Gegenstände hinzufügen“ → „✎ Bearbeiten“.</p>
             <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="imv" data-v="${i.id}">${packFor==='mine'?'⇄ In gemeinsame Liste':'⇄ In meine Liste'}</button><button class="btn danger" type="button" data-a="irm" data-v="${i.id}">Aus der Liste entfernen</button><button class="btn" type="button" data-a="iopen" data-v="${i.id}">Schließen</button></div></div>`:''}</div>`})})});
-  h+=addPanel(m)+`<p class="status" id="syncState"></p>`;
+  h+=(canEdit(m)?addPanel(m):'')+`<p class="status" id="syncState"></p>`;
   $('view').innerHTML=h;
   $('view').querySelectorAll('[data-iq]').forEach(x=>x.addEventListener('change',()=>{const i=findIt(m,x.dataset.iq);i.qty=Math.max(1,+x.value||1);save()}));
   $('view').querySelectorAll('[data-is]').forEach(x=>x.addEventListener('change',()=>{const i=findIt(m,x.dataset.is);i.serial=x.value.trim();save()}));
@@ -1090,12 +1139,12 @@ function viewTodo(){const m=curM();if(!m){$('view').innerHTML=noMission();return
       <div class="grid2" style="margin-top:10px"><div><label class="lbl" for="tdEdDue">Fällig am</label><input class="field" type="date" id="tdEdDue" value="${esc(x.due)}"></div><div><label class="lbl" for="tdEdWho">Zuständig</label><select class="field" id="tdEdWho">${whoOpts(m,x.who||'')}</select></div></div>
       <label class="lbl" for="tdEdNote" style="margin-top:10px">Notiz</label><textarea class="field" id="tdEdNote" maxlength="1000" placeholder="z. B. Unterlagen bei Botschaft abgegeben, warte auf Rückmeldung">${esc(x.note||'')}</textarea>
       <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="tdedsave" data-v="${x.id}">Speichern</button><button class="btn" type="button" data-a="tdedit" data-v="${x.id}">Abbrechen</button><button class="btn danger" type="button" data-a="tdrm" data-v="${x.id}">Löschen</button></div></div>`;
-    return `<div class="todo2 ts-${k} ${c}"><button class="ttxt" type="button" data-a="tdedit" data-v="${x.id}" title="Antippen zum Bearbeiten">${esc(x.text)} <span aria-hidden="true" style="color:var(--lbl)">✎</span></button>
+    return `<div class="todo2 ts-${k} ${c}"><div style="display:flex;gap:8px;align-items:flex-start"><button class="ttxt" style="flex:1" type="button" data-a="tdedit" data-v="${x.id}" title="Antippen zum Bearbeiten">${esc(x.text)} <span aria-hidden="true" style="color:var(--lbl)">✎</span></button>${canEdit(m)?`<button class="btn sm danger" type="button" data-a="tdrmq" data-v="${x.id}" aria-label="${esc(x.text)} entfernen">${tdRmQ===x.id?'Wirklich entfernen?':'✕'}</button>`:''}</div>
       <p class="tmeta">${x.due?'Fällig: '+esc(fmtD(x.due)):'Kein Fälligkeitsdatum'}${c==='bad'?' · <span class="tw">Überfällig</span>':c==='due'?' · <span class="tw">Bald fällig</span>':''}${k==='erledigt'&&x.doneAt?' · erledigt am '+esc(fmtD(x.doneAt)):''}${x.who?' · <b class="who">Zuständig: '+esc(x.who)+'</b>':''}</p>
       ${x.note?`<p class="tnote">${esc(x.note).replace(/\n/g,'<br>')}</p>`:''}
       <div class="tsbtns" role="group" aria-label="Status ${esc(x.text)}">${TST.map(s=>`<button class="sb ts-${s.k}${k===s.k?' on':''}" type="button" data-a="tdst" data-v="${x.id}" data-s="${s.k}" aria-pressed="${k===s.k}"><span aria-hidden="true">${s.i}</span><small>${esc(s.t)}</small></button>`).join('')}</div></div>`};
   const sec=(k,lbl,empty)=>`<div class="sec"><span class="lbl">${lbl} (${grp[k].length})</span>${grp[k].length?grp[k].map(row).join(''):`<p class="status" style="margin:0">${empty}</p>`}</div>`;
-  let h=mSel()+todoSeg(m)+`<div class="sec" style="padding-top:6px"><span class="lbl">Neue Aufgabe</span>
+  let h=mSel()+todoSeg(m)+`<div class="sec" style="padding-top:6px${canEdit(m)?'':';display:none'}"><span class="lbl">Neue Aufgabe</span>
     <input class="field" id="tdText" maxlength="160" placeholder="z. B. Starlink abholen">
     <div class="grid2" style="margin-top:10px"><div><label class="lbl" for="tdDue">Fällig am</label><input class="field" type="date" id="tdDue"></div><div><label class="lbl" for="tdWho">Zuständig</label><select class="field" id="tdWho">${whoOpts(m,'')}</select></div></div>
     <label class="lbl" for="tdNote" style="margin-top:10px">Notiz (optional)</label><textarea class="field" id="tdNote" maxlength="1000" placeholder="z. B. Ansprechpartner, Telefonnummer, was noch fehlt"></textarea>
@@ -1476,6 +1525,8 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
   if(view==='einsaetze'&&mForm)readForm();
   const y=window.scrollY,keep=()=>{render();window.scrollTo(0,y)};
   if(a==='todotab'){todoTab=v;routeEdit=false;render();return}
+  if(m&&!canEdit(m)&&['packliste','todo','uebersicht'].includes(view)&&!RO_OK.has(a)){toast('👁 Nur Ansicht – du bist in diesem Einsatz nicht eingetragen.');return}
+  if(a==='editm'){const mm=S.missions.find(x=>x.id===v);if(mm&&!canEdit(mm)){toast('👁 Nur Ansicht – du bist in diesem Einsatz nicht eingetragen.');return}}
   if(view==='todo'&&m&&(a.startsWith('rt')||a.startsWith('rx')||a==='xsug'||a==='xnow'||a==='xclr')){const r=routeAction(a,b,m);if(r===false)keep();return}
   switch(a){
     case 'newm':mForm=formFrom(null);confirmDel=false;if(view!=='einsaetze')location.hash='einsaetze';else{render();window.scrollTo(0,0)}break;
@@ -1506,7 +1557,7 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
     case 'tdpick':{const f=mForm;f.tdPick=f.tdPick.includes(v)?f.tdPick.filter(x=>x!==v):f.tdPick.concat([v]);keep();break}
     case 'tdstd':{const had=stdL().includes(v);S.todoStd=had?stdL().filter(x=>x!==v):todoL().filter(x=>x===v||stdL().includes(x));if(mForm&&!had&&!stdL().filter(x=>x!==v).length)mForm.todos=true;save();keep();break}
     case 'tdstdadd':{const x=($('fStdNew').value||'').trim();if(!x){$('fStdNew').focus();return}if(!todoL().includes(x))S.todoList.push(x);if(!stdL().includes(x))S.todoStd=stdL().concat([x]);if(mForm)mForm.todos=true;save();toast('In die Standard-Liste aufgenommen');keep();setTimeout(()=>{try{$('fStdNew').focus()}catch(e){}},30);break}
-    case 'tdsugt':{const ex=m.todos.find(y=>y.text===v);if(ex){if((ex.st&&ex.st!=='offen')||ex.done||ex.note||ex.who||ex.due){toast('Dieses To-do wurde schon bearbeitet – bitte unten in der Liste entfernen');keep();return}m.todos=m.todos.filter(y=>y!==ex)}else m.todos.push({id:uid(),text:v,due:'',done:false});save();keep();break}
+    case 'tdsugt':{const ex=m.todos.find(y=>y.text===v);if(ex){if(((ex.st&&ex.st!=='offen')||ex.done||ex.note||ex.who||ex.due)&&tdRmQ!==ex.id){tdRmQ=ex.id;toast('Dieses To-do wurde schon bearbeitet – nochmal abhaken zum Entfernen');keep();return}tdRmQ=null;m.todos=m.todos.filter(y=>y!==ex)}else m.todos.push({id:uid(),text:v,due:'',done:false});save();keep();break}
     case 'sugedit':sugEdit=!sugEdit;sugRen=null;keep();break;
     case 'sugren':sugRen=v||null;keep();if(sugRen)setTimeout(()=>{try{$('sugRenIn').focus()}catch(e){}},30);break;
     case 'sugrensave':{const nv=($('sugRenIn').value||'').trim();if(!nv){toast('Bitte eine Bezeichnung eingeben');return}if(nv!==v&&todoL().includes(nv)){toast('Diesen Vorschlag gibt es schon');return}
@@ -1526,6 +1577,16 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
     case 'addtog':addOpen=!addOpen;adderOpen=null;rmMode={key:null,sel:[]};render();if(addOpen){const p=document.querySelector('.addpanel');if(p)p.scrollIntoView({block:'start'})}break;
     case 'tmadd':{const n=($('fTeam').value||'').trim();if(!n){$('fTeam').focus();return}if(!mForm.team.some(t=>t.name===n))mForm.team.push({id:uid(),name:n});keep();setTimeout(()=>{try{$('fTeam').focus()}catch(e){}},30);break}
     case 'tmrm':mForm.team.splice(+v,1);keep();break;
+    case 'tmpool':{const i=mForm.team.findIndex(t=>t.name===v);if(i>=0){if(v===TEAM.me&&mForm.id){const mm=S.missions.find(x=>x.id===mForm.id);if(mm&&mm.shared&&!mm.shared.owner&&Date.now()-rmSelfAt>4000){rmSelfAt=Date.now();toast('Nochmal tippen: Dann kannst du diesen Einsatz nicht mehr bearbeiten.');return}}mForm.team.splice(i,1)}else mForm.team.push({id:uid(),name:v});keep();break}
+    case 'tmplus':poolPick=!poolPick;keep();break;
+    case 'tmpadd':if(!onTeam(m,v)){m.team=(m.team||[]).concat([{id:uid(),name:v}]);save();toast(v+' hinzugefügt')}keep();break;
+    case 'tmx':{if(v===TEAM.me&&!m.shared.owner&&Date.now()-rmSelfAt>4000){rmSelfAt=Date.now();toast('Nochmal tippen: Dann kannst du diesen Einsatz nicht mehr bearbeiten.');return}
+      m.team=(m.team||[]).filter(t=>t.name!==v);save();toast(v+' aus dem Einsatz entfernt');keep();break}
+    case 'claimadm':b.disabled=true;rpc('claim_admin').then(()=>{toast('Du bist jetzt Verwalter');return teamAll()}).catch(e=>{toast(teamErr(e));b.disabled=false});break;
+    case 'admtog':admOpen=!admOpen;keep();break;
+    case 'admadd':{const n=($('admNew').value||'').trim();if(!n){$('admNew').focus();return}b.disabled=true;rpc('admin_add_name',{p_name:n}).then(()=>{toast(n+' angelegt');return teamAll()}).catch(e=>{toast(teamErr(e));b.disabled=false});break}
+    case 'admrm':b.disabled=true;rpc('admin_remove_name',{p_name:v}).then(()=>{toast(v+' gelöscht');return teamAll()}).catch(e=>{toast(teamErr(e));b.disabled=false});break;
+    case 'tdrmq':if(tdRmQ!==v){tdRmQ=v;keep();return}m.todos=m.todos.filter(x=>x.id!==v);tdRmQ=null;if(tdEdit===v)tdEdit=null;save();toast('To-do entfernt');keep();break;
     case 'jointog':joinOpen=!joinOpen;keep();if(joinOpen)setTimeout(()=>{try{$('jCode').focus()}catch(e){}},30);break;
     case 'shjoin':shJoin();break;
     case 'shshare':{const mm=S.missions.find(x=>x.id===mForm.id);b.disabled=true;shShare(mm);break}
@@ -1580,7 +1641,7 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
 
 /* ---------- Router ---------- */
 const VIEWS={einsaetze:viewEinsaetze,packliste:viewPackliste,todo:viewTodo,uebersicht:viewUebersicht};
-function render(){if(ensureCatalog())LS.set('ck_data',S);VIEWS[view]();const m=curM();document.querySelectorAll('nav.bottom a').forEach(a=>{if(a.dataset.v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+function render(){if(ensureCatalog())LS.set('ck_data',S);VIEWS[view]();const m=curM();if(m&&!canEdit(m)&&['packliste','todo','uebersicht'].includes(view))$('view').querySelectorAll('input,select,textarea').forEach(el=>{if(!el.closest('.rook'))el.disabled=true});document.querySelectorAll('nav.bottom a').forEach(a=>{if(a.dataset.v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   const tb=document.querySelector('nav.bottom a[data-v="todo"]');if(tb)tb.classList.toggle('alert',!!(m&&overdue(m).length))}
 function refresh(){if(view==='einsaetze'&&mForm)return;const y=window.scrollY;const ae=document.activeElement;if(ae&&ae.tagName==='INPUT'&&ae.id==='tdText')return;render();window.scrollTo(0,y)}
 function route(){const h=(location.hash||'').slice(1);const v=VIEWS[h]?h:((S.missions||[]).length?'packliste':'einsaetze');if(v!=='einsaetze')mForm=mForm;view=v;adderOpen=null;rmMode={key:null,sel:[]};edMode={key:null,v:null};tdEdit=null;render();window.scrollTo(0,0)}
