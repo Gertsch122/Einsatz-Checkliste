@@ -583,6 +583,8 @@ const myName=m=>(TEAM.me||S.name||(SES&&SES.user&&SES.user.email)||'Ich');
 const onTeam=(m,n)=>(m.team||[]).some(t=>t&&t.name===n);
 const canEdit=m=>!m||!m.shared||!!m.shared.owner||(!!TEAM.me&&onTeam(m,TEAM.me));
 const RO_OK=new Set(['filt','grp','grpall','packfor','logtog','tdacc','iopen','pdf','pickm','todotab','rtpick','rxrun','rxmap','rxbrand','rxfocus','rtcopy','copyall','copybuy','openm']);
+const poolHas=n=>{const p=TEAM.pool.find(x=>x.name===n);return !!(p&&p.user_id)};
+const noLoginMsg=n=>'⚠ '+n+' hat noch keine E-Mail zugeordnet und kann nicht mitarbeiten. '+(TEAM.admin?'Bitte zuerst unter Einsätze → Team verwalten eine E-Mail zuweisen.':'Bitte Gertsch, die E-Mail zuzuweisen.');
 const rpc=(fn,body)=>sbFetch('/rest/v1/rpc/'+fn,{method:'POST',body:JSON.stringify(body||{})});
 async function teamLoad(){if(!SES){TEAM.ok=false;return}
   try{if(!await ensureSession())return;
@@ -897,8 +899,9 @@ function freeTeamSec(f){return `<div class="sec"><span class="lbl">Beamte im Ein
     <p class="status">Namen frei eintragen. Bei Aufgaben kannst du einen Beamten als zuständig wählen.</p></div>`}
 function poolSec(f){const names=f.team.map(t=>t.name);
   return `<div class="sec"><span class="lbl">Kollegen im Einsatz (${names.length})</span>
-    <p class="status" style="margin:0 0 8px">Antippen zum Hinzufügen oder Entfernen. Eingetragene Kollegen können alles bearbeiten, alle anderen sehen den Einsatz nur an.</p>
-    <div class="row" style="gap:6px">${TEAM.pool.map(p=>{const on=names.includes(p.name);return `<button class="chip${on?' on':''}" type="button" data-a="tmpool" data-v="${esc(p.name)}" aria-pressed="${on}">${on?'✓ ':''}${esc(p.name)}${p.name===TEAM.me?' (du)':''}</button>`}).join('')}
+    <p class="status" style="margin:0 0 8px">Antippen zum Hinzufügen oder Entfernen. Eingetragene Kollegen können alles bearbeiten, alle anderen sehen den Einsatz nur an. Blasse Namen haben noch keine E-Mail zugeordnet und sind nicht wählbar.</p>
+    ${names.filter(n=>TEAM.pool.some(p=>p.name===n)&&!poolHas(n)).length?`<p class="err" role="alert" style="margin:0 0 8px">⚠ Ohne E-Mail, können nicht mitarbeiten: ${names.filter(n=>TEAM.pool.some(p=>p.name===n)&&!poolHas(n)).map(esc).join(', ')} – antippen zum Entfernen.</p>`:''}
+    <div class="row" style="gap:6px">${TEAM.pool.map(p=>{const on=names.includes(p.name),ok=!!p.user_id;return `<button class="chip${on?' on':''}" type="button" data-a="tmpool" data-v="${esc(p.name)}" aria-pressed="${on}"${ok?'':' style="opacity:.45;border-style:dashed" title="Keine E-Mail zugeordnet"'}>${on?(ok?'✓ ':'⚠ '):''}${esc(p.name)}${p.name===TEAM.me?' (du)':''}</button>`}).join('')}
     ${f.team.map((t,i)=>TEAM.pool.some(p=>p.name===t.name)?'':`<button class="chip on" type="button" data-a="tmrm" data-v="${i}" aria-label="${esc(t.name)} entfernen">${esc(t.name)} ×</button>`).join('')}</div></div>`}
 function shareSec(f){const m=S.missions.find(x=>x.id===f.id);if(!m)return '';
   if(!m.shared)return TEAM.me&&SES?`<div class="sec"><span class="lbl">Team</span><p style="margin:0 0 10px">Dieser Einsatz ist noch nicht im Team sichtbar.</p><button class="btn solid" type="button" data-a="shshare">Für das Team freigeben</button><p class="status">Vorher Änderungen oben speichern.</p></div>`:'';
@@ -1044,8 +1047,8 @@ async function shLeave(m){try{if(m.shared.owner&&!m.shared.lost)await sbFetch('/
 function inviteText(m){return 'Einladung zum gemeinsamen Einsatz „'+m.name+'“ in der Einsatz-Checkliste.\n1. App öffnen: '+SITE+'\n2. Anmelden oder registrieren\n3. Einsätze → „Einsatz beitreten“ → Code: '+m.shared.code}
 function teamHTML(m){if(!m.shared)return '';const ed=canEdit(m);const names=(m.team||[]).map(t=>t.name);
   let h=`<div class="shbox"><b>👥 Team-Einsatz</b>${ed?'':' · <b style="color:var(--warn)">👁 Nur Ansicht</b>'} <span class="status" style="margin:0">· ${names.length} im Einsatz${m.shared.at?' · abgeglichen '+esc(m.shared.at.slice(11,16)):''}</span>
-    <div class="row" style="margin:8px 0 0;gap:6px">${names.length?names.map(n=>ed?`<button class="chip on" type="button" data-a="tmx" data-v="${esc(n)}" aria-label="${esc(n)} aus dem Einsatz entfernen">${esc(n)}${n===TEAM.me?' (du)':''} ✕</button>`:`<span class="chip on" style="cursor:default">${esc(n)}</span>`).join(''):'<span class="status" style="margin:0">Noch niemand eingetragen.</span>'}${ed&&TEAM.pool.length?`<button class="chip" type="button" data-a="tmplus" aria-expanded="${poolPick}">${poolPick?'Fertig':'+ Kollegen'}</button>`:''}</div>`;
-  if(ed&&poolPick){const rest=TEAM.pool.map(p=>p.name).filter(n=>!names.includes(n));h+=`<div class="row" style="margin-top:8px;gap:6px">${rest.map(n=>`<button class="chip" type="button" data-a="tmpadd" data-v="${esc(n)}">+ ${esc(n)}</button>`).join('')||'<span class="status" style="margin:0">Alle Kollegen sind schon eingetragen.</span>'}</div>`}
+    <div class="row" style="margin:8px 0 0;gap:6px">${names.length?names.map(n=>{const bad=TEAM.pool.length&&!poolHas(n);return ed?`<button class="chip on" type="button" data-a="tmx" data-v="${esc(n)}" aria-label="${esc(n)} aus dem Einsatz entfernen"${bad?' style="opacity:.55;border-style:dashed" title="Keine E-Mail zugeordnet"':''}>${bad?'⚠ ':''}${esc(n)}${n===TEAM.me?' (du)':''} ✕</button>`:`<span class="chip on" style="cursor:default${bad?';opacity:.55':''}">${bad?'⚠ ':''}${esc(n)}</span>`}).join(''):'<span class="status" style="margin:0">Noch niemand eingetragen.</span>'}${ed&&TEAM.pool.length?`<button class="chip" type="button" data-a="tmplus" aria-expanded="${poolPick}">${poolPick?'Fertig':'+ Kollegen'}</button>`:''}</div>`;
+  if(ed&&poolPick){const rest=TEAM.pool.map(p=>p.name).filter(n=>!names.includes(n));h+=`<div class="row" style="margin-top:8px;gap:6px">${rest.map(n=>`<button class="chip" type="button" data-a="tmpadd" data-v="${esc(n)}"${poolHas(n)?'':' style="opacity:.45;border-style:dashed" title="Keine E-Mail zugeordnet"'}>+ ${esc(n)}</button>`).join('')||'<span class="status" style="margin:0">Alle Kollegen sind schon eingetragen.</span>'}</div>`}
   if(!ed)h+=`<p class="status" style="margin:6px 0 0">Du siehst alles, bearbeiten können nur die eingetragenen Kollegen.</p>`;
   return h+logHTML(m)+`</div>`}
 
@@ -1540,7 +1543,7 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
     case 'drm':mForm.dest.splice(+v,1);keep();break;
     case 'dadd':addDest();break;
     case 'dtop':{const c=mForm.c;S.topList=topL().includes(c)?S.topList.filter(x=>x!==c):topL().concat([c]);save();keep();break}
-    case 'fsave':saveForm();break;
+    case 'fsave':{const bad=mForm.team.map(t=>t.name).filter(n=>TEAM.pool.some(p=>p.name===n)&&!poolHas(n));if(bad.length){toast('⚠ Ohne E-Mail: '+bad.join(', ')+' – bitte entfernen oder zuerst E-Mail zuweisen.');return}saveForm();break}
     case 'fcancel':mForm=null;render();window.scrollTo(0,0);break;
     case 'fastpl':{const mm=S.missions.find(x=>x.id===mForm.id);const n=($('fTpl').value||'').trim()||mm.name;S.templates=(S.templates||[]).concat([{id:uid(),name:n,items:mm.items.map(i=>({cat:i.cat,sub:i.sub,name:i.name,qty:i.qty,note:i.note})),todos:mm.todos.map(x=>x.text)}]);save();toast('Vorlage „'+n+'“ gespeichert');break}
     case 'fclose':{const mm=S.missions.find(x=>x.id===mForm.id);mm.closed=!mm.closed;mForm=null;save();toast(mm.closed?'Einsatz abgeschlossen':'Einsatz wieder aktiv');render();break}
@@ -1577,9 +1580,9 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
     case 'addtog':addOpen=!addOpen;adderOpen=null;rmMode={key:null,sel:[]};render();if(addOpen){const p=document.querySelector('.addpanel');if(p)p.scrollIntoView({block:'start'})}break;
     case 'tmadd':{const n=($('fTeam').value||'').trim();if(!n){$('fTeam').focus();return}if(!mForm.team.some(t=>t.name===n))mForm.team.push({id:uid(),name:n});keep();setTimeout(()=>{try{$('fTeam').focus()}catch(e){}},30);break}
     case 'tmrm':mForm.team.splice(+v,1);keep();break;
-    case 'tmpool':{const i=mForm.team.findIndex(t=>t.name===v);if(i>=0){if(v===TEAM.me&&mForm.id){const mm=S.missions.find(x=>x.id===mForm.id);if(mm&&mm.shared&&!mm.shared.owner&&Date.now()-rmSelfAt>4000){rmSelfAt=Date.now();toast('Nochmal tippen: Dann kannst du diesen Einsatz nicht mehr bearbeiten.');return}}mForm.team.splice(i,1)}else mForm.team.push({id:uid(),name:v});keep();break}
+    case 'tmpool':{const i=mForm.team.findIndex(t=>t.name===v);if(i>=0){if(v===TEAM.me&&mForm.id){const mm=S.missions.find(x=>x.id===mForm.id);if(mm&&mm.shared&&!mm.shared.owner&&Date.now()-rmSelfAt>4000){rmSelfAt=Date.now();toast('Nochmal tippen: Dann kannst du diesen Einsatz nicht mehr bearbeiten.');return}}mForm.team.splice(i,1)}else{if(!poolHas(v)){toast(noLoginMsg(v));return}mForm.team.push({id:uid(),name:v})}keep();break}
     case 'tmplus':poolPick=!poolPick;keep();break;
-    case 'tmpadd':if(!onTeam(m,v)){m.team=(m.team||[]).concat([{id:uid(),name:v}]);save();toast(v+' hinzugefügt')}keep();break;
+    case 'tmpadd':if(!poolHas(v)){toast(noLoginMsg(v));return}if(!onTeam(m,v)){m.team=(m.team||[]).concat([{id:uid(),name:v}]);save();toast(v+' hinzugefügt')}keep();break;
     case 'tmx':{if(v===TEAM.me&&!m.shared.owner&&Date.now()-rmSelfAt>4000){rmSelfAt=Date.now();toast('Nochmal tippen: Dann kannst du diesen Einsatz nicht mehr bearbeiten.');return}
       m.team=(m.team||[]).filter(t=>t.name!==v);save();toast(v+' aus dem Einsatz entfernt');keep();break}
     case 'claimadm':b.disabled=true;rpc('claim_admin').then(()=>{toast('Du bist jetzt Verwalter');return teamAll()}).catch(e=>{toast(teamErr(e));b.disabled=false});break;
