@@ -49,6 +49,9 @@ Schwester-Apps im **gleichen Design** und mit **gleichem Supabase-Projekt/Login*
 | `supabase/03-team-pool.sql` | Team-Pool, Admin, Rechte (aktueller Stand, idempotent). |
 | `supabase/04-team-logins-import.sql` | Einmal-Hilfe: alle vorhandenen Supabase-Konten in die Login-Auswahl übernehmen. |
 | `tests/team-mock.js` | Playwright-Test mit gemocktem Supabase (3 Benutzer). |
+| `supabase/05-urlaub-teilen.sql` | Urlaubs-Checkliste: Tabellen und Rechte zum Einladen (siehe 16). |
+| `urlaub/index.html` | Urlaubs-Checkliste (siehe 16). |
+| `tests/urlaub-mock.js`, `tests/urlaub-teilen-mock.js` | Tests der Urlaubs-Checkliste. |
 
 ---
 
@@ -348,15 +351,22 @@ Erzeugt aus `index.html` vom 21.12.2026. Änderungen an der Einsatz-App werden *
 Unterschiede zur Einsatz-Checkliste:
 - **Begriffe:** Einsatz → Urlaub, Einsätze → Urlaube (Route `#urlaube`, `viewUrlaube`). Interne Namen wie `missions` und `curM` bleiben gleich.
 - **Speicher getrennt:** localStorage-Präfix `ul_` statt `ck_` (gleiche Domain!), `APP_ID='urlaub'` in `app_data`. Gleiches Supabase-Login.
-- **Kein Team:** `teamLoad`, `shSyncAll` und `shShare` kehren sofort zurück. Es gibt keinen Zugriff auf `shared_missions`/`team_*`. Mitreisende werden als Freitext eingetragen (`freeTeamSec`) und sind bei To-dos als „Zuständig“ wählbar. Die Auswahl Gemeinsam/Meine Liste und „⇄ In meine Liste“ sind ausgeblendet.
+- **Kein Kollegen-Pool, stattdessen Einladen per Code/Link** (wie der alte Code-Beitritt): eigene Tabellen aus `supabase/05-urlaub-teilen.sql` (`urlaub_shared`, `urlaub_members`, `urlaub_files`, RPC `join_urlaub`). Niemals `shared_missions`/`team_*` verwenden, sonst sehen die Kollegen die Urlaube.
+  - Regeln (RLS): Zugriff haben der Ersteller und alle Beigetretenen (`urlaub_access`). **Alle dürfen alles bearbeiten** (`canEdit` ist immer wahr, kein Nur-Ansicht-Modus). Löschen und Mitglieder entfernen darf nur der Ersteller. Austreten darf jeder selbst. Ändern ist nur bei `data/version/updated_at` erlaubt (Spalten-Grant).
+  - Ablauf: Urlaub bearbeiten (oder Karte → „👥 Einladen“) → „Personen einladen“ (`shShare`: Zeile anlegen und Ersteller per `join_urlaub` eintragen) → Code + „📨 Einladung senden“ (`sendInvite`: Web Share/Kopieren, Link `…/urlaub/#join=CODE`).
+  - Der Link speichert den Code in `ul_join`, zeigt die Anmeldung und danach unter Urlaube „🔑 Einladung annehmen“ mit vorausgefülltem Code (`joingo` → `shJoin`).
+  - Mitglieder: `m.members` aus `urlaub_members`, Entfernen per Zwei-Tipp (`memrm`). „Teilen beenden“ (Ersteller) bzw. „Urlaub verlassen“ (`shend*`). Hat jemand keinen Zugriff mehr, verschwindet der Urlaub auf seinen Geräten (`lost`, mit Hinweis).
+  - Sync wie in 9.3 (`shSync`, 3-Wege-Merge, Verlauf). `SH_KINDS` enthält zusätzlich `docs`. Mitreisende (`m.team`, Freitext) werden mitgeteilt. Wer beitritt, wird dort eingetragen.
+  - Fehlt das SQL, setzt `shMissing` → `shSetup=false`, und die App zeigt „Einmalige Einrichtung nötig“ mit „SQL kopieren“ (lädt `../supabase/05-urlaub-teilen.sql`), dem Link zum Supabase-SQL-Editor und „Nochmal versuchen“.
 - **Leerer Start:** `DEF.catalog`/`cats` leer, kein Waffen-Katalog. Im Hinzufügen-Panel kann man per „+ Kategorie“ (`acccat`, Feld `accCatNew`) eine Kategorie anlegen. To-do-Vorschläge im `SEED`: Reisepass, Visum, Impfungen, Versicherung, Airalo, Protegear, SIM-Karte (IKT). Favoriten-Länder sind Urlaubsländer.
 - **Design:** fröhlich statt taktisch. Schriften Nunito + Pacifico (Titel). Tag: Sand/Meer/Koralle. Nacht: Nachtblau/Sonnenuntergang. Runde Formen, Kopf mit Farbverlauf, Sonne und Welle, Navigation mit 5 Tabs und Emojis. Variablen wie oben, dazu `--hdg --shadow --btnsh --navbg --pill --bar2 --cs`. ROUTEX heißt hier nur „Tankstellen“.
 - **Dokumente (Tab `#dokumente`, `viewDokumente`):** PDFs und Fotos je Urlaub (`m.docs=[{id,name,type,size,at,cloud,n}]`).
   - Die Dateien liegen immer in IndexedDB `ul_docs` und sind dadurch offline verfügbar.
-  - Mit Login werden sie zusätzlich in `app_data` gespeichert, als Base64-Teilstücke mit `app='urlaub_doc:<docId>:<n>'` (je 700 000 Zeichen). Dafür braucht es **keine eigene Tabelle und kein SQL**.
+  - Mit Login werden sie zusätzlich online gespeichert, als Base64-Teilstücke zu je 700 000 Zeichen. Bei privaten Urlauben in `app_data` (`app='urlaub_doc:<docId>:<n>'`, `d.cloud='app'`), bei geteilten in `urlaub_files` (`d.cloud='t:<uuid>'`).
+  - `docSyncAll` verschiebt die Dateien automatisch, wenn ein Urlaub geteilt oder das Teilen beendet wird (`docTarget`/`docLoc`).
   - Andere Geräte laden eine Datei erst beim Öffnen nach (`docDownload`).
   - Fotos über 1,5 MB werden auf 2400 px als JPEG verkleinert. Maximal 20 MB pro Datei.
   - Die Vorschau zeigt Bilder als `<img>` und PDFs im `<iframe>`, dazu „Teilen / Sichern“ (Web Share) und „Öffnen“.
   - Löschen geht per Zwei-Tipp (`docrm`). Wird ein Urlaub gelöscht, werden auch seine Dateien gelöscht. Beim Abmelden wird IndexedDB geleert.
-- **Test:** `tests/urlaub-mock.js` (Supabase gemockt). Prüft: ohne Anmeldung, Upload, Upload in die Cloud, Download auf einem zweiten Gerät, Löschen und dass keine Team-Tabellen aufgerufen werden.
-- **Offen:** Teilen mit Mitreisenden bräuchte eigene Tabellen (nicht `shared_missions`, sonst sehen die Kollegen die Urlaube). Supabase-Redirect-URL für den Passwort-Reset ggf. um `…/Einsatz-Checkliste/urlaub/` ergänzen.
+- **Tests:** `tests/urlaub-mock.js` (Dokumente, ein Benutzer) und `tests/urlaub-teilen-mock.js` (Einladen mit zwei Personen und einem Fremden, gemocktes Supabase mit vereinfachter RLS: SQL-Hinweis, Code, Beitritt per Link, gemeinsames To-do und Dokument, Fremder sieht nichts, Entfernen). SQL 05 wurde gegen ein lokales Postgres 16 mit Auth-Stub geprüft, inkl. zweimal ausführen.
+- **Offen:** Supabase-Redirect-URL für den Passwort-Reset ggf. um `…/Einsatz-Checkliste/urlaub/` ergänzen.

@@ -648,9 +648,9 @@ const LK=()=>packFor==='mine'?'pitems':'items';
 const PL=m=>{if(!Array.isArray(m[LK()]))m[LK()]=[];return m[LK()]};
 const findIt=(m,id)=>allIt(m).find(x=>x.id===id);
 let TEAM={ok:false,setup:true,me:null,admin:false,hasAdmin:true,pool:[],logins:[]},admOpen=false,poolPick=false,rmSelfAt=0,tdRmQ=null;
-const myName=m=>(TEAM.me||S.name||(SES&&SES.user&&SES.user.email)||'Ich');
+const myName=m=>((m&&m.shared&&m.shared.me)||(S.name||'').trim()||(SES&&SES.user&&SES.user.email||'').split('@')[0]||'Ich');
 const onTeam=(m,n)=>(m.team||[]).some(t=>t&&t.name===n);
-const canEdit=m=>!m||!m.shared||!!m.shared.owner||(!!TEAM.me&&onTeam(m,TEAM.me));
+const canEdit=m=>true;/* Urlaub: alle Eingeladenen dürfen alles bearbeiten, Rechte erzwingt Supabase (RLS) */
 const RO_OK=new Set(['filt','grp','grpall','packfor','logtog','tdacc','iopen','pdf','pickm','todotab','rtpick','rxrun','rxmap','rxbrand','rxfocus','rtcopy','copyall','copybuy','openm']);
 const poolHas=n=>{const p=TEAM.pool.find(x=>x.name===n);return !!(p&&p.user_id)};
 const noLoginMsg=n=>'⚠ '+n+' hat noch keine E-Mail zugeordnet und kann nicht mitarbeiten. '+(TEAM.admin?'Bitte zuerst unter Urlaube → Team verwalten eine E-Mail zuweisen.':'Bitte Gertsch, die E-Mail zuzuweisen.');
@@ -780,7 +780,7 @@ async function afterLogin(){hideLogin();LS.set('ul_localOnly',false);toast('Ange
       if(had){mergeAll(c,S)}S=c;LS.set('ul_data',S);if(had)store.save();else LS.set('ul_dirty',false);store.cloud=true}
     else store.save()}
   catch(e){LS.set('ul_dirty',true)}
-  applyTheme();renderProfile();render();setStatus();teamAll()}
+  applyTheme();renderProfile();if(LS.get('ul_join',null)){joinOpen=true;if(view!=='urlaube'){location.hash='urlaube'}}render();setStatus();teamAll()}
 async function logout(){
   if((LS.get('ul_dirty',false)||allDocs().some(d=>!d.cloud))&&!window.confirm('Einige Änderungen oder Dokumente sind noch nicht online gespeichert und gehen beim Abmelden verloren. Trotzdem abmelden?'))return;
   try{await IDB.clear()}catch(e){}
@@ -870,16 +870,23 @@ function noMission(){return `<div class="empty"><p>Noch kein Urlaub angelegt.</p
 /* ---------- URLAUBE ---------- */
 function viewUrlaube(){if(mForm)return viewForm();
   const act=actM(),cl=(S.missions||[]).filter(m=>m.closed);
+  const jc=LS.get('ul_join',null);if(jc)joinOpen=true;
   let h=`<div class="sec"><button class="btn solid big" type="button" data-a="newm">+ Neuer Urlaub</button>
-    </div>`+teamBox();
+    <button class="btn" type="button" data-a="jointog" aria-expanded="${joinOpen}" style="width:100%;margin-top:10px">${joinOpen?'▾':'▸'} 🔑 Einladung annehmen</button>
+    ${joinOpen?`<div class="edbox">${jc?`<p style="margin:0 0 10px">Du wurdest zu einem Urlaub eingeladen. ${SES?'Gib deinen Namen ein und tippe „Beitreten“.':'Bitte zuerst anmelden oder registrieren.'}</p>`:'<p class="status" style="margin:0 0 10px">Code aus der Einladung eingeben.</p>'}
+      <div class="grid2"><div><label class="lbl" for="jCode">Code</label><input class="field" id="jCode" maxlength="8" autocapitalize="characters" autocomplete="off" value="${esc(jc||'')}" style="letter-spacing:.2em;text-transform:uppercase"></div>
+      <div><label class="lbl" for="jName">Dein Name</label><input class="field" id="jName" maxlength="40" value="${esc((S.name||'').trim())}" placeholder="z. B. Anna"></div></div>
+      <p class="err" id="jErr" hidden></p>
+      <div class="row" style="margin-top:10px">${SES?'<button class="btn solid" type="button" id="jGo" data-a="joingo">Beitreten</button>':'<button class="btn solid" type="button" data-g="login">Anmelden / Registrieren</button>'}${jc?'<button class="btn" type="button" data-a="joinno">Ablehnen</button>':''}</div></div>`:''}
+    </div>`;
   if(!act.length&&!cl.length)h+=`<div class="empty"><p>Noch kein Urlaub angelegt.</p><p>Ein Urlaub hat Destinationen, einen Zeitraum, eine Packliste mit Status und eine To-do-Liste. Vorlagen sparen dir beim nächsten Mal die Arbeit.</p></div>`;
   const card=m=>{const p=prog(m),ot=openTodos(m).length,od=overdue(m).length,b=cnt(m,'besorgen');
-    return `<div class="wcard${m.id===S.cur?' curcard':''}"><h3><span>${esc(m.name)}${m.shared?'<span class="pers">TEAM</span>':''}${m.shared&&!canEdit(m)?'<span class="pers">NUR ANSICHT</span>':''}</span><span style="color:var(--ac);white-space:nowrap">${p.pct} %</span></h3>
+    return `<div class="wcard${m.id===S.cur?' curcard':''}"><h3><span>${esc(m.name)}${m.shared&&!m.shared.lost?'<span class="pers">👥 GETEILT</span>':''}</span><span style="color:var(--ac);white-space:nowrap">${p.pct} %</span></h3>
       <p>${esc(destTxt(m))}</p><p>${m.from?esc(fmtD(m.from))+(m.to?' – '+esc(fmtD(m.to)):''):'Kein Zeitraum'}${when(m)?' · <span style="color:var(--ftx)">'+esc(when(m))+'</span>':''}</p>
-      ${(m.team||[]).length?`<p>👥 ${m.team.map(t=>esc(t.name)).join(' · ')}</p>`:''}<div style="margin-top:10px">${progBar(m)}</div>
+      ${m.shared&&(m.members||[]).length?`<p>👥 ${memNames(m).map(esc).join(' · ')}</p>`:(m.team||[]).length?`<p>👥 ${m.team.map(t=>esc(t.name)).join(' · ')}</p>`:''}<div style="margin-top:10px">${progBar(m)}</div>
       <p>${b?'<span style="color:var(--bad)">🛒 '+b+' zu besorgen</span> · ':''}📦 ${cnt(m,'besorgt')} besorgt · ⬜ ${cnt(m,'offen')} offen · To-dos: ${ot} offen${teilTodos(m).length?' (davon '+teilTodos(m).length+' teilweise)':''}${od?' · <span style="color:var(--bad)">'+od+' überfällig</span>':''}</p>
       ${(m.docs||[]).length?`<p>📎 ${m.docs.length} Dokument${m.docs.length>1?'e':''}</p>`:''}${(m.trips||[]).length?`<p>🚗 ${m.trips.map(t=>{const bs=borders(t);return esc(t.name)+': '+bs.filter(b=>b.x.at).length+'/'+bs.length+' Grenzen'}).join(' · ')}</p>`:''}
-      <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="openm" data-v="${m.id}">Packliste öffnen</button>${canEdit(m)?`<button class="btn" type="button" data-a="editm" data-v="${m.id}">Bearbeiten</button>`:''}</div></div>`};
+      <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="openm" data-v="${m.id}">Packliste öffnen</button>${canEdit(m)?`<button class="btn" type="button" data-a="editm" data-v="${m.id}">Bearbeiten</button>`:''}<button class="btn" type="button" data-a="invm" data-v="${m.id}">👥 ${m.shared&&!m.shared.lost?'Mitreisende':'Einladen'}</button></div></div>`};
   if(act.length)h+=`<div class="sec"><span class="lbl">Aktive Urlaube (${act.length})</span>${act.map(card).join('')}</div>`;
   if(cl.length)h+=`<div class="sec"><button class="btn" type="button" data-a="togclosed">${showClosed?'▾':'▸'} Abgeschlossene Urlaube (${cl.length})</button>${showClosed?'<div style="margin-top:10px">'+cl.sort((a,b)=>(b.from||'').localeCompare(a.from||'')).map(card).join('')+'</div>':''}</div>`;
   const tp=S.templates||[];
@@ -973,9 +980,27 @@ function poolSec(f){const names=f.team.map(t=>t.name);
     ${names.filter(n=>TEAM.pool.some(p=>p.name===n)&&!poolHas(n)).length?`<p class="err" role="alert" style="margin:0 0 8px">⚠ Ohne E-Mail, können nicht mitarbeiten: ${names.filter(n=>TEAM.pool.some(p=>p.name===n)&&!poolHas(n)).map(esc).join(', ')} – antippen zum Entfernen.</p>`:''}
     <div class="row" style="gap:6px">${TEAM.pool.map(p=>{const on=names.includes(p.name),ok=!!p.user_id;return `<button class="chip${on?' on':''}" type="button" data-a="tmpool" data-v="${esc(p.name)}" aria-pressed="${on}"${ok?'':' style="opacity:.45;border-style:dashed" title="Keine E-Mail zugeordnet"'}>${on?(ok?'✓ ':'⚠ '):''}${esc(p.name)}${p.name===TEAM.me?' (du)':''}</button>`}).join('')}
     ${f.team.map((t,i)=>TEAM.pool.some(p=>p.name===t.name)?'':`<button class="chip on" type="button" data-a="tmrm" data-v="${i}" aria-label="${esc(t.name)} entfernen">${esc(t.name)} ×</button>`).join('')}</div></div>`}
+let shSetup=true,memRmQ=null,sqlTxt=null;
+const SQL_URL='https://supabase.com/dashboard/project/nglnsybapnukpmqgwwxo/sql/new';
+function setupHint(){if(sqlTxt===null){sqlTxt='';fetch('../supabase/05-urlaub-teilen.sql',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{sqlTxt=t}).catch(()=>{})}
+  return `<div class="shbox" style="border-color:var(--warn)"><b>Einmalige Einrichtung nötig</b><p style="margin:6px 0">Damit andere mitarbeiten können, braucht Supabase einmal neue Tabellen:</p>
+    <p class="status" style="margin:0 0 8px">1. „SQL kopieren“ antippen · 2. „Supabase öffnen“ (SQL Editor, neue Abfrage) · 3. einfügen und „Run“ · 4. hier „Nochmal versuchen“.</p>
+    <div class="row"><button class="btn sm solid" type="button" data-a="sqlcopy">SQL kopieren</button><a class="btn sm lnk" href="${SQL_URL}" target="_blank" rel="noopener">Supabase öffnen</a><button class="btn sm" type="button" data-a="sqlretry">Nochmal versuchen</button></div></div>`}
 function shareSec(f){const m=S.missions.find(x=>x.id===f.id);if(!m)return '';
-  if(!m.shared)return TEAM.me&&SES?`<div class="sec"><span class="lbl">Team</span><p style="margin:0 0 10px">Dieser Urlaub ist noch nicht im Team sichtbar.</p><button class="btn solid" type="button" data-a="shshare">Für das Team freigeben</button><p class="status">Vorher Änderungen oben speichern.</p></div>`:'';
-  return `<div class="sec"><span class="lbl">Team</span><p class="status" style="margin:0 0 8px">Alle Kollegen sehen diesen Urlaub. Bearbeiten können nur die oben eingetragenen.${m.shared.at?' · abgeglichen '+esc(m.shared.at.slice(11,16)):''}</p><div class="row"><button class="btn" type="button" data-a="shsync">Jetzt abgleichen</button></div></div>`}
+  let h=`<div class="sec" id="shSec"><span class="lbl">👥 Personen einladen</span>`;
+  if(!SES)return h+`<p style="margin:0 0 10px">Lade Familie oder Freunde ein – alle Eingeladenen können Packliste, To-dos, Fahrtstrecke und Dokumente mitbearbeiten.</p><p class="status" style="margin:0 0 10px">Dafür musst du angemeldet sein (gleiches Konto wie Einsatz-Checkliste).</p><button class="btn solid" type="button" data-g="login">Anmelden</button></div>`;
+  if(!m.shared||m.shared.lost)return h+`<p style="margin:0 0 10px">Lade Familie oder Freunde ein – alle Eingeladenen können Packliste, To-dos, Fahrtstrecke und Dokumente mitbearbeiten. Löschen kann nur du.</p>`
+    +(shSetup?'':setupHint())+`<button class="btn solid" type="button" data-a="shshare" style="margin-top:10px">👥 Personen einladen</button><p class="status">Vorher Änderungen oben speichern.</p></div>`;
+  const own=!!m.shared.owner,mem=m.members||[];
+  h+=`<p class="status" style="margin:0 0 8px">Alle hier können alles bearbeiten.${m.shared.at?' Abgeglichen '+esc(m.shared.at.slice(11,16))+'.':''}</p>
+    <p style="margin:0 0 4px">Einladungs-Code</p><p class="code" style="font-size:26px;font-weight:800;letter-spacing:.25em;color:var(--ac);margin:0 0 10px">${esc(m.shared.code||'')}</p>
+    <div class="row"><button class="btn solid" type="button" data-a="shinv">📨 Einladung senden</button><button class="btn" type="button" data-a="shsync">Jetzt abgleichen</button></div>
+    <textarea class="field" id="invBox" hidden readonly style="margin-top:10px"></textarea>
+    <span class="lbl" style="margin-top:14px">Dabei (${mem.length})</span><div class="acc">`;
+  h+=mem.map(x=>{const me=SES&&x.user_id===SES.user.id;return `<div class="arow" style="padding-left:12px;cursor:default"><span class="an">${esc(x.name||'?')}${me?' (du)':''}</span>${own&&!me?`<button class="btn sm danger" type="button" data-a="memrm" data-v="${esc(x.user_id)}">${memRmQ===x.user_id?'Wirklich entfernen?':'✕ Entfernen'}</button>`:''}</div>`}).join('')||'<p class="status" style="margin:8px 12px">Noch niemand – „Jetzt abgleichen“ antippen.</p>';
+  h+=`</div><div class="row" style="margin-top:12px"><button class="btn danger" type="button" data-a="shend">${own?'Teilen beenden':'Urlaub verlassen'}</button></div>`;
+  if(shConfirm)h+=`<p style="color:var(--warn);margin:12px 0 8px">${own?'Teilen beenden? Alle anderen verlieren den Zugriff, deine Daten bleiben bei dir.':'Urlaub verlassen? Er verschwindet von deinen Geräten.'}</p><div class="row"><button class="btn danger" type="button" data-a="shendgo">${own?'Teilen beenden':'Verlassen'}</button><button class="btn" type="button" data-a="shendno">Abbrechen</button></div>`;
+  return h+`</div>`}
 function readForm(){const f=mForm;if(!f||!$('fName'))return;f.name=$('fName').value;f.from=$('fFrom').value;f.to=$('fTo').value;f.note=$('fNote').value;
   if($('fC'))f.c=$('fC').value;if($('fCity'))f.city=$('fCity').value;if($('fNewC'))f.newC=$('fNewC').value;if($('fNewCity'))f.newCity=$('fNewCity').value;
   if($('fStart'))f.start=$('fStart').value;if($('fTodos'))f.todos=$('fTodos').checked}
@@ -1007,13 +1032,13 @@ function addDestSilent(){const f=mForm;const c=f.c==='__new'?f.newC.trim():f.c;c
 
 
 /* ---------- Gemeinsame Urlaube (Team) ---------- */
-const SH_KINDS=['items','todos','trips','team'];
+const SH_KINDS=['items','todos','trips','team','docs'];
 const shMeta=m=>({name:m.name||'',dest:m.dest||[],from:m.from||'',to:m.to||'',note:m.note||'',closed:!!m.closed});
 const shStrip=r=>{const o=Object.assign({},r);delete o.u;return JSON.stringify(o)};
 const shLocalJSON=m=>JSON.stringify([shMeta(m)].concat(SH_KINDS.map(k=>m[k]||[])));
 const LOG_DAYS=7;
 function shHash(x){let h=5381;for(let i=0;i<x.length;i++)h=((h<<5)+h+x.charCodeAt(i))|0;return (h>>>0).toString(36)}
-function shDiffLog(m,base,loc,lm,now){if(!m._base)return [];const out=[],who=myName(m);const L={items:'Gegenstand',todos:'To-do',trips:'Fahrt',team:'Beamter'};
+function shDiffLog(m,base,loc,lm,now){if(!m._base)return [];const out=[],who=myName(m);const L={items:'Gegenstand',todos:'To-do',trips:'Fahrt',team:'Mitreisende/r',docs:'Dokument'};
   const nmOf=(k,o)=>String((k==='todos'?o.text:o.name)||'');
   SH_KINDS.forEach(k=>{const br=base.recs[k]||{};
     Object.values(loc[k]).forEach(r=>{const b=br[r.id];const st=shStrip(r);if(b&&b.s===st)return;let o=null;try{o=b?JSON.parse(b.s):null}catch(e){}
@@ -1023,6 +1048,7 @@ function shDiffLog(m,base,loc,lm,now){if(!m._base)return [];const out=[],who=myN
       else if(k==='todos'&&(o.st!==r.st||o.done!==r.done)){const sk=r.st||(r.done?'erledigt':'offen');txt='To-do „'+nm+'“ → '+((TST.find(x=>x.k===sk)||{}).t||sk)}
       else if(k==='todos'&&(o.who||'')!==(r.who||''))txt='To-do „'+nm+'“ zuständig: '+(r.who||'niemand');
       else if(k==='trips')txt='Fahrt „'+nm+'“ aktualisiert';
+      else if(k==='docs'){if(o.name===r.name)return;txt='Dokument umbenannt: '+nm}
       else txt=L[k]+' geändert: '+nm;
       out.push({id:shHash(k+r.id+'|'+(b?b.s:'')+'>'+st),t:now,who,txt})});
     Object.keys(br).forEach(id=>{if(loc[k][id]||(base.dels&&base.dels[id]>=br[id].u))return;let o={};try{o=JSON.parse(br[id].s)}catch(e){}
@@ -1040,7 +1066,8 @@ function logHTML(m){const lg=(m.log||[]).filter(e=>e.t>=Date.now()-LOG_DAYS*864e
       h+=`</div>`}}
   return h+`</div>`}
 function teamErr(e){const t=String(e&&e.message||e);if(/not_admin/.test(t))return 'Nur der Verwalter darf das.';if(/admin_exists/.test(t))return 'Es gibt schon einen Verwalter.';if(/name_assigned/.test(t))return 'Name ist noch einem Login zugeordnet – zuerst Zuordnung entfernen.';if(/name_exists|duplicate/.test(t))return 'Diesen Namen gibt es schon.';if(/does not exist|PGRST20|404/.test(t))return 'Team-Pool in Supabase noch nicht eingerichtet.';return deErr(e)}
-function shErr(e){const t=String(e&&e.message||e);if(/relation .*does not exist|shared_missions|mission_members|join_mission|404|PGRST20/i.test(t))return 'Die Team-Funktion ist in Supabase noch nicht eingerichtet (SQL-Block fehlt).';if(/code_not_found/.test(t))return 'Diesen Code gibt es nicht. Bitte prüfen.';return deErr(e)}
+const shMissing=e=>/relation .*does not exist|urlaub_shared|urlaub_members|join_urlaub|PGRST20|PGRST1|404/i.test(String(e&&e.message||e)+' '+(e&&e.status));
+function shErr(e){const t=String(e&&e.message||e);if(/code_not_found/.test(t))return 'Diesen Code gibt es nicht. Bitte prüfen.';if(shMissing(e))return 'Das Einladen ist in Supabase noch nicht eingerichtet (SQL einmal ausführen – siehe Hinweis).';return deErr(e)}
 async function shSync(m,quiet){if(!SES||!m.shared||m.shared.lost)return false;
   if(!await ensureSession())return false;
   const base=m._base||{recs:{},dels:{},meta:null};const now=Date.now();const snap=shLocalJSON(m);
@@ -1049,11 +1076,11 @@ async function shSync(m,quiet){if(!SES||!m.shared||m.shared.lost)return false;
   const lm=JSON.stringify(shMeta(m));const metaU=!m._base&&!(m.shared&&m.shared.owner)?0:(base.meta&&base.meta.s===lm?base.meta.u:now);
   const newLog=(m._plog||[]).concat(shDiffLog(m,base,loc,lm,now));
   for(let at=0;at<4;at++){
-    const rows=await sbFetch('/rest/v1/shared_missions?id=eq.'+m.shared.id+'&select=data,version,code,owner');
-    if(!rows||!rows.length){if(!TEAM.me&&!m.shared.owner)return false;m.shared.lost=true;return true}
+    const rows=await sbFetch('/rest/v1/urlaub_shared?id=eq.'+m.shared.id+'&select=data,version,code,owner');
+    if(!rows||!rows.length){m.shared.lost=true;return true}
     const R=rows[0].data||{},rv=rows[0].version;
     const isOwner=rows[0].owner===SES.user.id;const rTeam=(R.team||[]).filter(t=>t&&!(R.dels&&R.dels[t.id]>=(t.u||0)));
-    if(!isOwner&&!(TEAM.me&&rTeam.some(t=>t.name===TEAM.me))){const before=shLocalJSON(m)+JSON.stringify(m.log||[]);
+    if(false){/* Urlaub: kein Nur-Ansicht-Modus */const before=shLocalJSON(m)+JSON.stringify(m.log||[]);
       SH_KINDS.forEach(k=>{m[k]=(R[k]||[]).filter(r=>r&&r.id&&!(R.dels&&R.dels[r.id]>=(r.u||0))).map(r=>{const o=Object.assign({},r);delete o.u;return o})});
       const mt=R.meta||{};['name','dest','from','to','note'].forEach(k=>{if(mt[k]!==undefined)m[k]=mt[k]});m.closed=!!mt.closed;m.log=R.log||[];m._plog=[];m._mv=[];
       m.shared.owner=false;m.shared.at=nowLocal();
@@ -1068,9 +1095,9 @@ async function shSync(m,quiet){if(!SES||!m.shared||m.shared.lost)return false;
     out.log=Object.values(lg).filter(e=>e.t>=now-LOG_DAYS*864e5).sort((a,b)=>a.t-b.t).slice(-500);
     const rmeta=R.meta||null;out.meta=(!rmeta||metaU>(rmeta.u||0))?Object.assign(JSON.parse(lm),{u:metaU}):rmeta;
     if(JSON.stringify(out)!==JSON.stringify(R)){
-      const res=await sbFetch('/rest/v1/shared_missions?id=eq.'+m.shared.id+'&version=eq.'+rv,{method:'PATCH',headers:{'Prefer':'return=representation'},body:JSON.stringify({data:out,version:rv+1,updated_at:new Date().toISOString()})});
+      const res=await sbFetch('/rest/v1/urlaub_shared?id=eq.'+m.shared.id+'&version=eq.'+rv,{method:'PATCH',headers:{'Prefer':'return=representation'},body:JSON.stringify({data:out,version:rv+1,updated_at:new Date().toISOString()})});
       if(!res||!res.length)continue}
-    let mem=m.members||[];try{mem=await sbFetch('/rest/v1/mission_members?mission_id=eq.'+m.shared.id+'&select=user_id,name&order=joined_at')}catch(e){}
+    let mem=m.members||[];try{mem=await sbFetch('/rest/v1/urlaub_members?urlaub_id=eq.'+m.shared.id+'&select=user_id,name&order=joined_at')}catch(e){}
     if(shLocalJSON(m)!==snap){shAgain=true;return false}
     const before=snap;
     SH_KINDS.forEach(k=>{m[k]=out[k].map(r=>{const o=Object.assign({},r);delete o.u;return o})});
@@ -1083,44 +1110,46 @@ async function shSync(m,quiet){if(!SES||!m.shared||m.shared.lost)return false;
   if(!quiet)toast('Gleichzeitige Änderungen – bitte gleich nochmal versuchen');return false}
 let shTimer=null;
 function shSchedule(ms){if(!SES)return;clearTimeout(shTimer);shTimer=setTimeout(shSyncAll,ms||1500)}
-async function shSyncAll(quiet){return;/* Urlaub: kein Team-Abgleich */if(shBusy){shAgain=true;return}shBusy=true;let changed=false;
-  try{if(SES&&(TEAM.me||TEAM.admin)&&await ensureSession()){try{const list=(await sbFetch('/rest/v1/shared_missions?select=id'))||[];const ids=new Set(list.map(r=>r.id));
+async function shSyncAll(quiet){if(shBusy){shAgain=true;return}shBusy=true;let changed=false;
+  try{if(SES&&await ensureSession()){try{const list=(await sbFetch('/rest/v1/urlaub_shared?select=id'))||[];shSetup=true;const ids=new Set(list.map(r=>r.id));
       const have=new Set((S.missions||[]).filter(x=>x.shared).map(x=>x.shared.id));
-      list.forEach(r=>{if(!have.has(r.id)){S.missions=(S.missions||[]).concat([{id:'sh_'+r.id,name:'Team-Urlaub',dest:[],from:'',to:'',note:'',created:today(),closed:false,items:[],todos:[],trips:[],team:[],pitems:[],shared:{id:r.id,owner:false}}]);changed=true}});
-      (S.missions||[]).forEach(x=>{if(x.shared&&x._base&&!ids.has(x.shared.id))x.shared.lost=true})}catch(e){}}
+      list.forEach(r=>{if(!have.has(r.id)){S.missions=(S.missions||[]).concat([{id:'sh_'+r.id,name:'Gemeinsamer Urlaub',dest:[],from:'',to:'',note:'',created:today(),closed:false,items:[],todos:[],trips:[],team:[],pitems:[],shared:{id:r.id,owner:false}}]);changed=true}});
+      (S.missions||[]).forEach(x=>{if(x.shared&&x._base&&!ids.has(x.shared.id))x.shared.lost=true})}catch(e){if(shMissing(e))shSetup=false}}
     for(const m of (S.missions||[]).filter(x=>x.shared&&!x.shared.lost)){try{if(await shSync(m,true))changed=true}catch(e){}}
-    const gone=(S.missions||[]).filter(x=>x.shared&&x.shared.lost);if(gone.length){S.missions=S.missions.filter(x=>!gone.includes(x));if(gone.some(g=>g.id===S.cur))S.cur=null;changed=true}}finally{shBusy=false}
+    const gone=(S.missions||[]).filter(x=>x.shared&&x.shared.lost);if(gone.length){toast(gone.length===1?'„'+gone[0].name+'“ ist nicht mehr mit dir geteilt':gone.length+' Urlaube sind nicht mehr mit dir geteilt');gone.forEach(g=>(g.docs||[]).forEach(d=>IDB.del(d.id).catch(()=>{})));S.missions=S.missions.filter(x=>!gone.includes(x));if(gone.some(g=>g.id===S.cur))S.cur=null;changed=true}}finally{shBusy=false}
   if(changed){store.save(true);const ae=document.activeElement;if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&$('view').contains(ae)))refresh()}
   if(shAgain){shAgain=false;shSchedule(1500)}setStatus()}
 setInterval(()=>{if(document.visibilityState==='visible')shSyncAll(true)},20000);
 const CODEABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode=()=>Array.from({length:6},()=>CODEABC[Math.floor(Math.random()*CODEABC.length)]).join('');
-async function shShare(m,silent){return;if(!SES){if(!silent)showLogin('Zum Teilen bitte anmelden.');return}
-  const me=TEAM.me||(S.name||'').trim()||(SES.user.email||'').split('@')[0];
-  try{let row=null;for(let i=0;i<4&&!row;i++){try{const r=await sbFetch('/rest/v1/shared_missions',{method:'POST',headers:{'Prefer':'return=representation'},body:JSON.stringify({code:newCode(),data:{}})});row=r&&r[0]}catch(e){if(e.status!==409)throw e}}
+async function shShare(m,silent){if(!SES){if(!silent)showLogin('Zum Einladen bitte anmelden.');return}
+  if(!await ensureSession())return;const me=(S.name||'').trim()||(SES.user.email||'').split('@')[0];
+  try{let row=null;for(let i=0;i<4&&!row;i++){try{const r=await sbFetch('/rest/v1/urlaub_shared',{method:'POST',headers:{'Prefer':'return=representation'},body:JSON.stringify({code:newCode(),data:{}})});row=r&&r[0]}catch(e){if(e.status!==409)throw e}}
     if(!row)throw new Error('Code konnte nicht erzeugt werden');
-    m.shared={id:row.id,code:row.code,owner:true,me};m._base=null;m._plog=[{id:uid(),t:Date.now(),who:me,txt:'Urlaub im Team angelegt'}];m.team=m.team||[];if(!m.team.some(t=>t.name===me))m.team.push({id:uid(),name:me});
-    await shSync(m,silent);save();if(!silent){toast('Urlaub fürs Team freigegeben');render()}}
-  catch(e){if(silent)throw e;toast(shErr(e))}}
+    await rpc('join_urlaub',{p_code:row.code,p_name:me});
+    m.shared={id:row.id,code:row.code,owner:true,me};m._base=null;m._plog=[{id:uid(),t:Date.now(),who:me,txt:'Urlaub zum Mitarbeiten freigegeben'}];m.team=m.team||[];if(!m.team.some(t=>t.name===me))m.team.push({id:uid(),name:me});
+    shSetup=true;await shSync(m,silent);save();docSyncAll();if(!silent){toast('Freigegeben – jetzt Einladung senden');render()}}
+  catch(e){if(shMissing(e))shSetup=false;if(silent)throw e;toast(shErr(e));render()}}
 async function shJoin(){const code=($('jCode').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,''),name=($('jName').value||'').trim();const el=$('jErr');
   const err=t=>{el.textContent=t;el.hidden=false};if(!SES){showLogin('Zum Beitreten bitte anmelden.');return}
   if(code.length<6)return err('Bitte den 6-stelligen Code eingeben.');if(!name)return err('Bitte deinen Namen eingeben.');
-  if((S.missions||[]).some(x=>x.shared&&x.shared.code===code))return err('Diesem Urlaub bist du schon beigetreten.');
+  if((S.missions||[]).some(x=>x.shared&&x.shared.code===code&&!x.shared.lost)){LS.set('ul_join',null);return err('Diesem Urlaub bist du schon beigetreten.')}
   $('jGo').disabled=true;
-  try{const id=await sbFetch('/rest/v1/rpc/join_mission',{method:'POST',body:JSON.stringify({p_code:code,p_name:name})});
+  try{if(!await ensureSession())return;const id=await rpc('join_urlaub',{p_code:code,p_name:name});LS.set('ul_join',null);
     const m={id:'sh_'+id,name:'Gemeinsamer Urlaub',dest:[],from:'',to:'',note:'',created:today(),closed:false,items:[],todos:[],trips:[],team:[],pitems:[],shared:{id,code,owner:false,me:name},_plog:[{id:uid(),t:Date.now(),who:name,txt:'ist dem Urlaub beigetreten'}]};
     S.missions=(S.missions||[]).concat([m]);await shSync(m);if(!(m.team||[]).some(t=>t.name===name)){m.team.push({id:uid(),name});await shSync(m)}
     S.cur=m.id;joinOpen=false;save();toast('Beigetreten: '+m.name);location.hash='packliste'}
   catch(e){err(shErr(e));$('jGo').disabled=false}}
-async function shLeave(m){try{if(m.shared.owner&&!m.shared.lost)await sbFetch('/rest/v1/shared_missions?id=eq.'+m.shared.id,{method:'DELETE'});
-    else if(!m.shared.lost)await sbFetch('/rest/v1/mission_members?mission_id=eq.'+m.shared.id+'&user_id=eq.'+SES.user.id,{method:'DELETE'})}catch(e){toast(shErr(e));return false}return true}
-function inviteText(m){return 'Einladung zum gemeinsamen Urlaub „'+m.name+'“ in der Urlaubs-Checkliste.\n1. App öffnen: '+SITE+'\n2. Anmelden oder registrieren\n3. Urlaube → „Urlaub beitreten“ → Code: '+m.shared.code}
-function teamHTML(m){if(!m.shared)return '';const ed=canEdit(m);const names=(m.team||[]).map(t=>t.name);
-  let h=`<div class="shbox"><b>👥 Team-Urlaub</b>${ed?'':' · <b style="color:var(--warn)">👁 Nur Ansicht</b>'} <span class="status" style="margin:0">· ${names.length} im Urlaub${m.shared.at?' · abgeglichen '+esc(m.shared.at.slice(11,16)):''}</span>
-    <div class="row" style="margin:8px 0 0;gap:6px">${names.length?names.map(n=>{const bad=TEAM.pool.length&&!poolHas(n);return ed?`<button class="chip on" type="button" data-a="tmx" data-v="${esc(n)}" aria-label="${esc(n)} aus dem Urlaub entfernen"${bad?' style="opacity:.55;border-style:dashed" title="Keine E-Mail zugeordnet"':''}>${bad?'⚠ ':''}${esc(n)}${n===TEAM.me?' (du)':''} ✕</button>`:`<span class="chip on" style="cursor:default${bad?';opacity:.55':''}">${bad?'⚠ ':''}${esc(n)}</span>`}).join(''):'<span class="status" style="margin:0">Noch niemand eingetragen.</span>'}${ed&&TEAM.pool.length?`<button class="chip" type="button" data-a="tmplus" aria-expanded="${poolPick}">${poolPick?'Fertig':'+ Kollegen'}</button>`:''}</div>`;
-  if(ed&&poolPick){const rest=TEAM.pool.map(p=>p.name).filter(n=>!names.includes(n));h+=`<div class="row" style="margin-top:8px;gap:6px">${rest.map(n=>`<button class="chip" type="button" data-a="tmpadd" data-v="${esc(n)}"${poolHas(n)?'':' style="opacity:.45;border-style:dashed" title="Keine E-Mail zugeordnet"'}>+ ${esc(n)}</button>`).join('')||'<span class="status" style="margin:0">Alle Kollegen sind schon eingetragen.</span>'}</div>`}
-  if(!ed)h+=`<p class="status" style="margin:6px 0 0">Du siehst alles, bearbeiten können nur die eingetragenen Kollegen.</p>`;
-  return h+logHTML(m)+`</div>`}
+async function shLeave(m){try{if(!await ensureSession())throw new Error('Bitte neu anmelden');if(m.shared.owner&&!m.shared.lost)await sbFetch('/rest/v1/urlaub_shared?id=eq.'+m.shared.id,{method:'DELETE'});
+    else if(!m.shared.lost)await sbFetch('/rest/v1/urlaub_members?urlaub_id=eq.'+m.shared.id+'&user_id=eq.'+SES.user.id,{method:'DELETE'})}catch(e){toast(shErr(e));return false}return true}
+const inviteLink=m=>SITE+'#join='+m.shared.code;
+function inviteText(m){return 'Ich lade dich zum Urlaub „'+m.name+'“ in der Urlaubs-Checkliste ein – dort planen wir Packliste, To-dos und Dokumente gemeinsam.\n\n1. Link öffnen: '+inviteLink(m)+'\n2. Anmelden oder registrieren\n3. „Beitreten“ antippen\n\nCode (falls nötig): '+m.shared.code}
+async function sendInvite(m){const t=inviteText(m);
+  if(navigator.share){try{await navigator.share({title:'Einladung: '+m.name,text:t});return}catch(e){if(e&&e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(t);toast('Einladung kopiert – in WhatsApp, SMS oder E-Mail einfügen')}catch(e){const b=$('invBox');if(b){b.hidden=false;b.value=t;b.select()}toast('Text markiert – bitte kopieren')}}
+const memNames=m=>(m.members||[]).map(x=>x.name||'?');
+function teamHTML(m){if(!m.shared)return '';const mem=memNames(m);
+  return `<div class="shbox"><b>👥 Gemeinsamer Urlaub</b> <span class="status" style="margin:0">· ${mem.length?esc(mem.join(', ')):'wird abgeglichen …'}${m.shared.at?' · abgeglichen '+esc(m.shared.at.slice(11,16)):''}</span>${logHTML(m)}</div>`}
 
 /* ---------- PACKLISTE ---------- */
 function groupsOf(m,items){const order=catsL().concat(Array.from(new Set(items.map(i=>i.cat))).filter(c=>!catsL().includes(c)));
@@ -1605,7 +1634,8 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
   if(view==='todo'&&m&&(a.startsWith('rt')||a.startsWith('rx')||a==='xsug'||a==='xnow'||a==='xclr')){const r=routeAction(a,b,m);if(r===false)keep();return}
   switch(a){
     case 'newm':mForm=formFrom(null);confirmDel=false;if(view!=='urlaube')location.hash='urlaube';else{render();window.scrollTo(0,0)}break;
-    case 'editm':mForm=formFrom(S.missions.find(x=>x.id===v));confirmDel=false;shConfirm=false;render();window.scrollTo(0,0);break;
+    case 'editm':mForm=formFrom(S.missions.find(x=>x.id===v));confirmDel=false;shConfirm=false;memRmQ=null;render();window.scrollTo(0,0);break;
+    case 'invm':mForm=formFrom(S.missions.find(x=>x.id===v));confirmDel=false;shConfirm=false;memRmQ=null;render();setTimeout(()=>{const s=$('shSec');if(s)s.scrollIntoView({block:'start'})},30);break;
     case 'openm':S.cur=v;save();location.hash='packliste';break;
     case 'pickm':S.cur=v;openItem=null;save();keep();break;
     case 'togclosed':showClosed=!showClosed;keep();break;
@@ -1671,15 +1701,21 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
     case 'admadd':{const n=($('admNew').value||'').trim();if(!n){$('admNew').focus();return}b.disabled=true;rpc('admin_add_name',{p_name:n}).then(()=>{toast(n+' angelegt');return teamAll()}).catch(e=>{toast(teamErr(e));b.disabled=false});break}
     case 'admrm':b.disabled=true;rpc('admin_remove_name',{p_name:v}).then(()=>{toast(v+' gelöscht');return teamAll()}).catch(e=>{toast(teamErr(e));b.disabled=false});break;
     case 'tdrmq':if(tdRmQ!==v){tdRmQ=v;keep();return}m.todos=m.todos.filter(x=>x.id!==v);tdRmQ=null;if(tdEdit===v)tdEdit=null;save();toast('To-do entfernt');keep();break;
-    case 'jointog':joinOpen=!joinOpen;keep();if(joinOpen)setTimeout(()=>{try{$('jCode').focus()}catch(e){}},30);break;
-    case 'shjoin':shJoin();break;
+    case 'joinno':LS.set('ul_join',null);joinOpen=false;keep();break;
+    case 'jointog':joinOpen=!joinOpen;if(!joinOpen)LS.set('ul_join',null);keep();if(joinOpen)setTimeout(()=>{try{$('jCode').focus()}catch(e){}},30);break;
     case 'shshare':{const mm=S.missions.find(x=>x.id===mForm.id);b.disabled=true;shShare(mm);break}
-    case 'shinv':{const mm=S.missions.find(x=>x.id===mForm.id);copyText(inviteText(mm));break}
+    case 'shinv':{const mm=S.missions.find(x=>x.id===mForm.id);sendInvite(mm);break}
+    case 'memrm':{const mm=S.missions.find(x=>x.id===mForm.id);if(memRmQ!==v){memRmQ=v;keep();return}memRmQ=null;b.disabled=true;
+      ensureSession().then(()=>sbFetch('/rest/v1/urlaub_members?urlaub_id=eq.'+mm.shared.id+'&user_id=eq.'+encodeURIComponent(v),{method:'DELETE'})).then(()=>shSync(mm,true)).then(()=>{save(true);toast('Entfernt');keep()}).catch(e=>{toast(shErr(e));keep()});break}
+    case 'sqlcopy':{const t=sqlTxt||'';if(!t){toast('SQL wird geladen – bitte nochmal tippen');fetch('../supabase/05-urlaub-teilen.sql').then(r=>r.text()).then(x=>{sqlTxt=x}).catch(()=>{});return}
+      navigator.clipboard.writeText(t).then(()=>toast('SQL kopiert – jetzt Supabase öffnen')).catch(()=>{const bx=$('invBox');if(bx){bx.hidden=false;bx.value=t;bx.select()}toast('Text markiert – bitte kopieren')});break}
+    case 'sqlretry':shSetup=true;keep();break;
+    case 'joingo':{shJoin();break}
     case 'shsync':{const mm=S.missions.find(x=>x.id===mForm.id);b.disabled=true;shSync(mm).then(()=>{save(true);mForm=formFrom(mm);toast('Abgeglichen');keep()}).catch(e=>{toast(shErr(e));b.disabled=false});break}
     case 'shend':shConfirm=true;keep();break;
     case 'shendno':shConfirm=false;keep();break;
     case 'shendgo':{const mm=S.missions.find(x=>x.id===mForm.id);shLeave(mm).then(ok=>{if(!ok)return;shConfirm=false;
-      if(mm.shared.owner){mm.shared=null;mm._base=null;mm.members=[];toast('Freigabe beendet')}else{S.missions=S.missions.filter(x=>x!==mm);if(S.cur===mm.id)S.cur=null;mForm=null;toast('Urlaub verlassen')}save(true);render()});break}
+      if(mm.shared.owner){mm.shared=null;mm._base=null;mm.members=[];toast('Teilen beendet');docSyncAll()}else{S.missions=S.missions.filter(x=>x!==mm);if(S.cur===mm.id)S.cur=null;mForm=null;toast('Urlaub verlassen')}save(true);render()});break}
     case 'packfor':packFor=v;openItem=null;adderOpen=null;keep();break;
     case 'catedit':catEdit=!catEdit;adderOpen=null;rmMode={key:null,sel:[]};edMode={key:null,v:null};keep();break;
     case 'acc':{const i=accOpen.indexOf(v);if(i>=0)accOpen.splice(i,1);else accOpen.push(v);keep();break}
@@ -1759,21 +1795,29 @@ async function docAdd(m,files){let n=0,skip=[];
   if(n){save();toast(n===1?'Dokument gespeichert':n+' Dokumente gespeichert')}
   if(skip.length)toast('Nicht übernommen: '+skip.join(', '));
   render();docSyncAll()}
-async function docUpload(d){const v=await IDB.get(d.id);if(!v)return false;const s=b64(v.buf);const n=Math.max(1,Math.ceil(s.length/DOC_PART));
-  for(let i=0;i<n;i++)await sbFetch('/rest/v1/app_data?on_conflict=user_id,app',{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},
-    body:JSON.stringify({user_id:SES.user.id,app:DOC_APP+d.id+':'+i,data:{i,n,type:d.type,b:s.slice(i*DOC_PART,(i+1)*DOC_PART)},updated_at:new Date().toISOString()})});
-  d.n=n;d.cloud=true;return true}
-async function docDownload(d){if(!SES||!await ensureSession())throw new Error('offline');
-  const rows=(await sbFetch('/rest/v1/app_data?select=data&app=like.'+encodeURIComponent(DOC_APP+d.id+':*')))||[];
-  const ps=rows.map(r=>r.data).sort((a,b)=>a.i-b.i);if(!ps.length||ps.length<(ps[0].n||1))throw new Error('missing');
+const docTarget=m=>m&&m.shared&&m.shared.id&&!m.shared.lost?'t:'+m.shared.id:'app';
+const docLoc=d=>!d||!d.cloud?null:(d.cloud===true?'app':d.cloud);
+async function docUpload(d,m){let v=await IDB.get(d.id).catch(()=>null);if(!v&&docLoc(d))v=await docDownload(d).catch(()=>null);if(!v)return false;
+  const s=b64(v.buf);const n=Math.max(1,Math.ceil(s.length/DOC_PART));const tgt=docTarget(m),old=docLoc(d);
+  for(let i=0;i<n;i++){const b=s.slice(i*DOC_PART,(i+1)*DOC_PART);
+    if(tgt==='app')await sbFetch('/rest/v1/app_data?on_conflict=user_id,app',{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:SES.user.id,app:DOC_APP+d.id+':'+i,data:{i,n,type:d.type,b},updated_at:new Date().toISOString()})});
+    else await sbFetch('/rest/v1/urlaub_files?on_conflict=urlaub_id,doc_id,part',{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({urlaub_id:tgt.slice(2),doc_id:d.id,part:i,n,type:d.type||'',b})})}
+  d.n=n;d.cloud=tgt;if(old&&old!==tgt)docKillAt(d.id,old);return true}
+async function docDownload(d){if(!SES||!await ensureSession())throw new Error('offline');const loc=docLoc(d);let ps;
+  if(loc==='app'){const rows=(await sbFetch('/rest/v1/app_data?select=data&app=like.'+encodeURIComponent(DOC_APP+d.id+':*')))||[];ps=rows.map(r=>({i:r.data.i,n:r.data.n,b:r.data.b}))}
+  else{const rows=(await sbFetch('/rest/v1/urlaub_files?select=part,n,b&urlaub_id=eq.'+loc.slice(2)+'&doc_id=eq.'+encodeURIComponent(d.id)+'&order=part'))||[];ps=rows.map(r=>({i:r.part,n:r.n,b:r.b}))}
+  ps.sort((a,b)=>a.i-b.i);if(!ps.length||ps.length<(ps[0].n||1))throw new Error('missing');
   const v={type:d.type,buf:unb64(ps.map(p=>p.b).join(''))};await IDB.put(d.id,v);return v}
-async function docKill(d){try{await IDB.del(d.id)}catch(e){}
-  if(d.cloud&&SES){try{if(await ensureSession())await sbFetch('/rest/v1/app_data?app=like.'+encodeURIComponent(DOC_APP+d.id+':*'),{method:'DELETE'})}catch(e){}}}
+async function docKillAt(id,loc){try{if(!SES||!await ensureSession())return;
+  if(loc==='app')await sbFetch('/rest/v1/app_data?app=like.'+encodeURIComponent(DOC_APP+id+':*'),{method:'DELETE'});
+  else await sbFetch('/rest/v1/urlaub_files?urlaub_id=eq.'+loc.slice(2)+'&doc_id=eq.'+encodeURIComponent(id),{method:'DELETE'})}catch(e){}}
+async function docKill(d){try{await IDB.del(d.id)}catch(e){}const l=docLoc(d);if(l)docKillAt(d.id,l)}
 async function docSyncAll(){if(docSyncing||!SES||!navigator.onLine)return;docSyncing=true;let ch=false;
   try{if(!await ensureSession())return;
-    for(const d of allDocs().filter(x=>!x.cloud)){if(!await IDB.get(d.id).catch(()=>null))continue;docUp[d.id]=1;refresh();
-      try{if(await docUpload(d))ch=true}catch(e){docUp[d.id]='err'}finally{if(docUp[d.id]===1)delete docUp[d.id]}}}
-  catch(e){}finally{docSyncing=false;if(ch){save(true)}refresh()}}
+    for(const m of (S.missions||[])){if(m.shared&&!m.shared.at)continue;const tgt=docTarget(m);
+      for(const d of (m.docs||[]).filter(x=>docLoc(x)!==tgt)){const local=await IDB.get(d.id).catch(()=>null);if(!local&&docLoc(d)!=='app')continue;
+        docUp[d.id]=1;refresh();try{if(await docUpload(d,m))ch=true}catch(e){docUp[d.id]='err'}finally{if(docUp[d.id]===1)delete docUp[d.id]}}}}
+  catch(e){}finally{docSyncing=false;if(ch)save();refresh()}}
 async function docOpen(m,id){const d=docsOf(m).find(x=>x.id===id);if(!d)return;
   let v=null;try{v=await IDB.get(d.id)}catch(e){}
   if(!v){if(!d.cloud){toast('Datei ist nur auf einem anderen Gerät gespeichert');return}toast('Wird geladen …');
@@ -1793,11 +1837,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&docVw)docClose()});
 function viewDokumente(){const m=curM();if(!m){$('view').innerHTML=noMission();return}
   const L=docsOf(m).slice().sort((a,b)=>(b.at||'').localeCompare(a.at||''));
   let h=mSel()+`<div class="sec" style="padding-top:6px"><span class="lbl">Dokumente · ${L.length}</span>
-    <p class="status" style="margin:0 0 12px">Flugdaten, Buchungen, Versicherung, Tickets … als PDF oder Foto. Die Dateien sind auch offline auf diesem Gerät verfügbar${SES?' und werden online gesichert':''}.</p>
+    <p class="status" style="margin:0 0 12px">Flugdaten, Buchungen, Versicherung, Tickets … als PDF oder Foto. Die Dateien sind auch offline auf diesem Gerät verfügbar${SES?(m.shared?' und alle Eingeladenen können sie öffnen':' und werden online gesichert'):''}.</p>
     <label class="btn solid big" for="docIn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">📎 Dokument oder Foto hinzufügen</label>
     <input type="file" id="docIn" accept="application/pdf,image/*,.pdf" multiple hidden></div>`;
   if(!L.length)h+=`<div class="empty"><p>Noch keine Dokumente für „${esc(m.name)}“.</p><p>Tipp: Bordkarte, Hotelbestätigung oder Mietwagen-Voucher gleich hier ablegen.</p></div>`;
-  else h+=`<div class="sec">`+L.map(d=>{const st=docUp[d.id]===1?'⏳ wird hochgeladen':d.cloud?'☁️ online gesichert':SES?(docUp[d.id]==='err'?'⚠ Upload fehlgeschlagen – wird wiederholt':'📱 nur auf diesem Gerät – wird hochgeladen'):'📱 nur auf diesem Gerät';
+  else h+=`<div class="sec">`+L.map(d=>{const st=docUp[d.id]===1?'⏳ wird hochgeladen':d.cloud?(m.shared&&docLoc(d)===docTarget(m)?'👥 für alle verfügbar':'☁️ online gesichert'):SES?(docUp[d.id]==='err'?'⚠ Upload fehlgeschlagen – wird wiederholt':'📱 nur auf diesem Gerät – wird hochgeladen'):'📱 nur auf diesem Gerät';
     if(docRen===d.id)return `<div class="dcard"><span class="dico">${docIco(d)}</span><input class="field" id="docRenIn" maxlength="120" value="${esc(d.name)}" style="flex:1;min-width:0"><button class="btn sm solid" type="button" data-a="docrensave" data-v="${d.id}">OK</button></div>`;
     return `<div class="dcard"><span class="dico" aria-hidden="true">${docIco(d)}</span><button class="dmain" type="button" data-a="docopen" data-v="${d.id}"><span class="dname">${esc(d.name)}</span><small>${esc(fmtSize(d.size||0))} · ${esc(fmtD((d.at||'').slice(0,10)))} · ${st}</small></button>
       <button class="x" type="button" data-a="docren" data-v="${d.id}" aria-label="${esc(d.name)} umbenennen">✎</button><button class="x" type="button" data-a="docrm" data-v="${d.id}" aria-label="${esc(d.name)} löschen" style="${docRm===d.id?'color:var(--bad);font-size:13px;font-weight:800;min-width:72px':''}">${docRm===d.id?'Wirklich löschen?':'✕'}</button></div>`}).join('')+`</div>`;
@@ -1812,10 +1856,10 @@ const VIEWS={urlaube:viewUrlaube,packliste:viewPackliste,todo:viewTodo,dokumente
 function render(){if(ensureCatalog())LS.set('ul_data',S);VIEWS[view]();const m=curM();if(m&&!canEdit(m)&&['packliste','todo','uebersicht'].includes(view))$('view').querySelectorAll('input,select,textarea').forEach(el=>{if(!el.closest('.rook'))el.disabled=true});document.querySelectorAll('nav.bottom a').forEach(a=>{if(a.dataset.v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   const tb=document.querySelector('nav.bottom a[data-v="todo"]');if(tb)tb.classList.toggle('alert',!!(m&&overdue(m).length))}
 function refresh(){if(view==='urlaube'&&mForm)return;const y=window.scrollY;const ae=document.activeElement;if(ae&&ae.tagName==='INPUT'&&ae.id==='tdText')return;render();window.scrollTo(0,y)}
-function route(){const h=(location.hash||'').slice(1);const v=VIEWS[h]?h:((S.missions||[]).length?'packliste':'urlaube');if(v!=='urlaube')mForm=mForm;docClose();docRm=null;docRen=null;view=v;adderOpen=null;rmMode={key:null,sel:[]};edMode={key:null,v:null};tdEdit=null;render();window.scrollTo(0,0)}
+function route(){const jm=/^#?join=([A-Za-z0-9]{6})/.exec(location.hash||'');if(jm){LS.set('ul_join',jm[1].toUpperCase());joinOpen=true;history.replaceState(null,'',location.pathname+location.search+'#urlaube')}const h=(location.hash||'').slice(1);const v=VIEWS[h]?h:((S.missions||[]).length?'packliste':'urlaube');if(v!=='urlaube')mForm=mForm;docClose();docRm=null;docRen=null;view=v;adderOpen=null;rmMode={key:null,sel:[]};edMode={key:null,v:null};tdEdit=null;render();window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
 applyTheme();renderProfile();
-handleAuthHash().then(r=>{route();if(r)return;if(SES)store.init();else if(!LS.get('ul_localOnly',false))showLogin();setStatus()});
+handleAuthHash().then(r=>{route();if(r)return;if(SES)store.init();else if(!LS.get('ul_localOnly',false)||LS.get('ul_join',null))showLogin(LS.get('ul_join',null)?'Zum Beitreten bitte anmelden oder registrieren.':undefined);setStatus()});
 
 })();
 </script>
