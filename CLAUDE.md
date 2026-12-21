@@ -337,3 +337,26 @@ Supabase (s. o.) · Google Fonts · cdnjs: jsPDF 2.5.1, jspdf-autotable 3.8.2, L
 - Löschen von Team-Einsätzen nur durch Ersteller; Zuordnung Login ↔ Name nur durch Gertsch.
 - Vorschlag (noch nicht umgesetzt): sichtbare Versionsnummer + automatische Update-Erkennung gegen iPhone-Cache.
 - Aufräumen möglich: alter Code-Beitritt (9.5), Tabelle `mission_members`.
+
+---
+
+## 16. Schwester-App „Urlaubs-Checkliste“ (`urlaub/index.html`)
+
+Kopie dieser App für private Urlaube. URL: https://gertsch122.github.io/Einsatz-Checkliste/urlaub/ (gleiches Repo, eigener Ordner, keine eigene Einrichtung nötig).
+Erzeugt aus `index.html` vom 21.12.2026. Änderungen an der Einsatz-App werden **nicht** automatisch übernommen: Fixes bei Bedarf in beide Dateien einbauen.
+
+Unterschiede zur Einsatz-Checkliste:
+- **Begriffe:** Einsatz → Urlaub, Einsätze → Urlaube (Route `#urlaube`, `viewUrlaube`). Interne Namen wie `missions` und `curM` bleiben gleich.
+- **Speicher getrennt:** localStorage-Präfix `ul_` statt `ck_` (gleiche Domain!), `APP_ID='urlaub'` in `app_data`. Gleiches Supabase-Login.
+- **Kein Team:** `teamLoad`, `shSyncAll` und `shShare` kehren sofort zurück. Es gibt keinen Zugriff auf `shared_missions`/`team_*`. Mitreisende werden als Freitext eingetragen (`freeTeamSec`) und sind bei To-dos als „Zuständig“ wählbar. Die Auswahl Gemeinsam/Meine Liste und „⇄ In meine Liste“ sind ausgeblendet.
+- **Leerer Start:** `DEF.catalog`/`cats` leer, kein Waffen-Katalog. Im Hinzufügen-Panel kann man per „+ Kategorie“ (`acccat`, Feld `accCatNew`) eine Kategorie anlegen. To-do-Vorschläge im `SEED`: Reisepass, Visum, Impfungen, Versicherung, Airalo, Protegear, SIM-Karte (IKT). Favoriten-Länder sind Urlaubsländer.
+- **Design:** fröhlich statt taktisch. Schriften Nunito + Pacifico (Titel). Tag: Sand/Meer/Koralle. Nacht: Nachtblau/Sonnenuntergang. Runde Formen, Kopf mit Farbverlauf, Sonne und Welle, Navigation mit 5 Tabs und Emojis. Variablen wie oben, dazu `--hdg --shadow --btnsh --navbg --pill --bar2 --cs`. ROUTEX heißt hier nur „Tankstellen“.
+- **Dokumente (Tab `#dokumente`, `viewDokumente`):** PDFs und Fotos je Urlaub (`m.docs=[{id,name,type,size,at,cloud,n}]`).
+  - Die Dateien liegen immer in IndexedDB `ul_docs` und sind dadurch offline verfügbar.
+  - Mit Login werden sie zusätzlich in `app_data` gespeichert, als Base64-Teilstücke mit `app='urlaub_doc:<docId>:<n>'` (je 700 000 Zeichen). Dafür braucht es **keine eigene Tabelle und kein SQL**.
+  - Andere Geräte laden eine Datei erst beim Öffnen nach (`docDownload`).
+  - Fotos über 1,5 MB werden auf 2400 px als JPEG verkleinert. Maximal 20 MB pro Datei.
+  - Die Vorschau zeigt Bilder als `<img>` und PDFs im `<iframe>`, dazu „Teilen / Sichern“ (Web Share) und „Öffnen“.
+  - Löschen geht per Zwei-Tipp (`docrm`). Wird ein Urlaub gelöscht, werden auch seine Dateien gelöscht. Beim Abmelden wird IndexedDB geleert.
+- **Test:** `tests/urlaub-mock.js` (Supabase gemockt). Prüft: ohne Anmeldung, Upload, Upload in die Cloud, Download auf einem zweiten Gerät, Löschen und dass keine Team-Tabellen aufgerufen werden.
+- **Offen:** Teilen mit Mitreisenden bräuchte eigene Tabellen (nicht `shared_missions`, sonst sehen die Kollegen die Urlaube). Supabase-Redirect-URL für den Passwort-Reset ggf. um `…/Einsatz-Checkliste/urlaub/` ergänzen.
