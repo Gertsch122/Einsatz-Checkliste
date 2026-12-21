@@ -56,9 +56,10 @@ drop policy if exists "us_select" on public.urlaub_shared;
 drop policy if exists "us_insert" on public.urlaub_shared;
 drop policy if exists "us_update" on public.urlaub_shared;
 drop policy if exists "us_delete" on public.urlaub_shared;
-create policy "us_select" on public.urlaub_shared for select to authenticated using (public.urlaub_access(id));
+-- Ersteller direkt an der Zeile prüfen (sonst schlägt INSERT … RETURNING fehl, weil die Hilfsfunktion die neue Zeile noch nicht sieht)
+create policy "us_select" on public.urlaub_shared for select to authenticated using (owner = auth.uid() or public.urlaub_access(id));
 create policy "us_insert" on public.urlaub_shared for insert to authenticated with check (owner = auth.uid());
-create policy "us_update" on public.urlaub_shared for update to authenticated using (public.urlaub_access(id)) with check (public.urlaub_access(id));
+create policy "us_update" on public.urlaub_shared for update to authenticated using (owner = auth.uid() or public.urlaub_access(id)) with check (owner = auth.uid() or public.urlaub_access(id));
 create policy "us_delete" on public.urlaub_shared for delete to authenticated using (owner = auth.uid());
 
 drop policy if exists "um_select" on public.urlaub_members;

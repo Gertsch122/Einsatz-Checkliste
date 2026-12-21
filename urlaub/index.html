@@ -1066,8 +1066,8 @@ function logHTML(m){const lg=(m.log||[]).filter(e=>e.t>=Date.now()-LOG_DAYS*864e
       h+=`</div>`}}
   return h+`</div>`}
 function teamErr(e){const t=String(e&&e.message||e);if(/not_admin/.test(t))return 'Nur der Verwalter darf das.';if(/admin_exists/.test(t))return 'Es gibt schon einen Verwalter.';if(/name_assigned/.test(t))return 'Name ist noch einem Login zugeordnet – zuerst Zuordnung entfernen.';if(/name_exists|duplicate/.test(t))return 'Diesen Namen gibt es schon.';if(/does not exist|PGRST20|404/.test(t))return 'Team-Pool in Supabase noch nicht eingerichtet.';return deErr(e)}
-const shMissing=e=>/relation .*does not exist|urlaub_shared|urlaub_members|join_urlaub|PGRST20|PGRST1|404/i.test(String(e&&e.message||e)+' '+(e&&e.status));
-function shErr(e){const t=String(e&&e.message||e);if(/code_not_found/.test(t))return 'Diesen Code gibt es nicht. Bitte prüfen.';if(shMissing(e))return 'Das Einladen ist in Supabase noch nicht eingerichtet (SQL einmal ausführen – siehe Hinweis).';return deErr(e)}
+const shMissing=e=>(e&&e.status===404)||/does not exist|Could not find the (table|function)|schema cache|PGRST20[0-9]/i.test(String(e&&e.message||e));
+function shErr(e){const t=String(e&&e.message||e);if(/code_not_found/.test(t))return 'Diesen Code gibt es nicht. Bitte prüfen.';if(shMissing(e))return 'Das Einladen ist in Supabase noch nicht eingerichtet (SQL einmal ausführen – siehe Hinweis).';if(/row-level security|42501|permission denied/i.test(t))return 'Supabase verweigert den Zugriff (Rechte-Regel). Bitte das aktuelle SQL nochmals ausführen. Details: '+t;const d=deErr(e);return d===t?'Fehler: '+t:d}
 async function shSync(m,quiet){if(!SES||!m.shared||m.shared.lost)return false;
   if(!await ensureSession())return false;
   const base=m._base||{recs:{},dels:{},meta:null};const now=Date.now();const snap=shLocalJSON(m);
