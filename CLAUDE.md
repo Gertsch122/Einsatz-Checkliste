@@ -31,7 +31,7 @@ Schwester-Apps im **gleichen Design** und mit **gleichem Supabase-Projekt/Login*
 - Deploy = Push auf `main` → Action „pages build and deployment“ (ca. 1 Minute). Status prüfen:
   `gh api repos/Gertsch122/Einsatz-Checkliste/actions/runs --jq '.workflow_runs[0]|.status+" "+.conclusion'`
 - **Kein Build-Schritt.** Die gesamte App ist **eine Datei: `index.html`** (HTML + `<style>` + ein `<script>`). Name muss exakt `index.html` sein.
-- **iPhone-Cache:** Home-Screen-Web-Apps zeigen oft die alte Version. Dem Nutzer immer sagen: im privaten Safari-Tab `…/Einsatz-Checkliste/?v=<neue Zahl>` öffnen, danach Home-Bildschirm-Symbol neu anlegen. Zuletzt benutzt: `?v=15` → nächste Zahl verwenden.
+- **iPhone-Cache:** Home-Screen-Web-Apps zeigen oft die alte Version. Dem Nutzer immer sagen: im privaten Safari-Tab `…/Einsatz-Checkliste/?v=<neue Zahl>` öffnen, danach Home-Bildschirm-Symbol neu anlegen. Zuletzt benutzt: `?v=16` → nächste Zahl verwenden.
 - Früheres Problem: Beim Hochladen vom iPhone entstand „index 2.html“. Inzwischen pusht Claude direkt; falls der Nutzer selbst hochlädt, zuerst alte „index“-Dateien in der Dateien-App löschen.
 - Commit-Identität bisher: `user.name=Gertsch122`, `user.email=Gertsch122@users.noreply.github.com`.
 
@@ -272,6 +272,8 @@ Altfunktionen aus 02: `is_mission_member`, `join_mission` (Code-Beitritt, UI ent
 - Fortschrittsbalken, Statusfilter (`filt`, `fStatus`), „▸ Alle zuklappen / ▾ Alle aufklappen“ (`grpall`).
 - Gruppen: Kategorie (`.mbtn`, `data-a="grp"`, Schlüssel = Kategoriename) → Unterkategorie (`.sbtn`, Schlüssel `Kategorie\u0001Unterkategorie`), Zustand in `colG` / `ck_col`, Zähler bleibt sichtbar.
 - Gegenstand: 5 Statusknöpfe (`setst`), Name antippen → Detail (`iopen`): Anzahl, Seriennummer, Beschreibung (`inm`), **„⇄ In meine Liste / In gemeinsame Liste“** (`imv`, neue id, Duplikate werden zusammengeführt), entfernen (`irm`).
+- **TESTWEISE (seit 22.12.2026): Stückweise übernehmen** – wie in der Urlaubs-App (Abschnitt 16): gemeinsamer Gegenstand behält die volle Anzahl, „Stück in meine Liste“ (`itake`) legt einen verknüpften persönlichen Eintrag (`src`) an, Vermerk „1 noch frei · Dixi 2 · du 1“, geteilt über `m.takes` (`SH_KINDS` enthält `takes`, `syncTakes`), „↩ Zurück in die gemeinsame Liste“ (`iback`). Nur-Ansicht-Benutzer können nichts übernehmen. `imv` nur noch für persönliche, nicht verknüpfte Einträge.
+  **Rückgängig machen:** Stand davor ist der Git-Tag `einsatz-vor-stueckweise`. Wiederherstellen: `git checkout einsatz-vor-stueckweise -- index.html` (nur Root-`index.html`, die Urlaubs-App nicht anfassen), committen, pushen. Vorhandene `takes`/`src`-Felder in Daten stören die alte Version nicht (werden ignoriert); verknüpfte persönliche Einträge bleiben als normale persönliche Einträge erhalten.
 - **Hinzufügen-Panel Layout A „Aufklappliste“** (`addPanel`): Kategorien als Akkordeon (`acc`), Checkboxen (`data-tog`, Schlüssel `c\u0001sub\u0001name`), „alle“ (`accall`), Inline „+ Eigene“ (`accadd`), „✎ Katalog bearbeiten“ (`catedit`) → altes Chip-Panel `addPanelChips` mit Bearbeiten/Entfernen.
 - Layout-Alternativen B (Dropdowns), C (Kacheln), D (Suchliste) existieren nur als Entwurf (Design-Canvas in claude.ai, Artifact `4c732b99-5663-48f7-a3eb-2096ea6c3faf`). Der Nutzer will sie „im Hinterkopf“ für schnelle Umstellung.
 

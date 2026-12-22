@@ -89,6 +89,17 @@ await a.selectOption('[data-adm="Mario"]','id-mario@x.at');await W(800);await a.
  await d.click(`[data-a="openm"][data-v="${dOp}"]`);await W(200);await d.goto(url+'#todo');await W(300);
  await d.click('.tsbtns [data-s="erledigt"]');await W(2500);
  console.log('cloud todo st after Dixi',Object.values(SM).find(s=>(s.data.meta||{}).name==='OP Neu').data.todos.map(t=>t.text+':'+(t.st||'')));
+ // Stückweise übernehmen: 4 Helme, Mario nimmt 1, Dixi nimmt 2
+ await m.evaluate(n=>{const S=JSON.parse(localStorage.getItem('ck_data'));const x=S.missions.find(q=>q.name===n);x.items.push({id:'helm1',cat:'Ausrüstung',sub:'',name:'Helm',qty:4,serial:'',note:'',st:'offen'});localStorage.setItem('ck_data',JSON.stringify(S));localStorage.setItem('ck_dirty','true')},'OP Neu');
+ await m.reload();await W(2500);await m.goto(url+'#einsaetze');await W(200);await m.click(`[data-a="openm"][data-v="${opNeu}"]`);await W(200);await m.goto(url+'#packliste');await W(300);
+ await m.click('.iname:has-text("Helm")');await m.click('[data-a="itake"][data-v="helm1"]');await W(2500);
+ await d.reload();await W(2000);await d.goto(url+'#einsaetze');await W(200);await d.click(`[data-a="openm"][data-v="${dOp}"]`);await W(200);await d.goto(url+'#packliste');await W(300);
+ console.log('TAKE D sieht:',(await d.textContent('#view')).includes('3 noch frei · Mario 1'));
+ await d.click('.iname:has-text("Helm")');await d.fill('#tk_helm1','2');await d.click('[data-a="itake"][data-v="helm1"]');await W(2500);
+ await m.reload();await W(2000);await m.goto(url+'#einsaetze');await W(200);await m.click(`[data-a="openm"][data-v="${opNeu}"]`);await W(200);await m.goto(url+'#packliste');await W(300);
+ {const t=await m.textContent('#view');console.log('TAKE M sieht 4× Helm:',t.includes('4× Helm'),'| Vermerk:',t.includes('1 noch frei · Dixi 2 · du 1'));}
+ await m.screenshot({path:process.env.SP+'e-takes.png',fullPage:true});
+ await m.click('[data-a="packfor"][data-v="mine"]');console.log('TAKE M meine Liste:',(await m.textContent('#view')).includes('aus der gemeinsamen Liste'));await m.click('[data-a="packfor"][data-v="gemeinsam"]');
  // Dixi removed by Mario -> becomes read-only
  await m.goto(url+'#einsaetze');await W(200);await m.click(`[data-a="openm"][data-v="${opNeu}"]`);await W(200);await m.goto(url+'#packliste');await W(300);
  await m.click('[data-a="tmx"][data-v="Dixi"]');await W(2500);

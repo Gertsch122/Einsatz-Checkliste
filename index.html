@@ -147,6 +147,7 @@ nav.bottom a{font-size:13px;letter-spacing:.03em;text-align:center;padding-inlin
 .irow.st-nb .nm,.irow.st-gepackt .nm{text-decoration:line-through;text-decoration-thickness:1px}
 .iname{display:block;width:100%;text-align:left;background:none;border:none;color:var(--ftx);font:15px var(--mono);padding:4px 0 8px;cursor:pointer;min-height:36px;letter-spacing:.02em}
 .iname .meta{display:block;color:var(--lbl);font-size:12px;margin-top:2px;overflow-wrap:anywhere}
+.iname .tkm{color:var(--tx);font-weight:700}
 .sbtns{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .sb{min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--bg);border:1px solid var(--sep);color:var(--lbl);font:16px var(--mono);border-radius:2px;cursor:pointer;padding:2px;min-width:0}
 .sb small{font-size:10px;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
@@ -578,6 +579,18 @@ const cnt=(m,k)=>allIt(m).filter(i=>i.st===k).length;
 const LK=()=>packFor==='mine'?'pitems':'items';
 const PL=m=>{if(!Array.isArray(m[LK()]))m[LK()]=[];return m[LK()]};
 const findIt=(m,id)=>allIt(m).find(x=>x.id===id);
+/* Stückweise Übernahme aus der gemeinsamen Liste: m.takes=[{id,item,uid,who,nm,n}] (geteilt), Quelle der Wahrheit für die eigenen sind die pitems mit src */
+const myKey=()=>(SES&&SES.user&&SES.user.id)||'local';
+const myTakes=m=>(m.pitems||[]).filter(p=>p.src&&(m.items||[]).some(i=>i.id===p.src));
+function takesOf(m,id){const k=myKey();const o=(m.takes||[]).filter(t=>t.item===id&&t.uid!==k&&t.uid!=='local'&&+t.n>0).map(t=>({who:t.who||'?',n:+t.n,me:false}));
+  myTakes(m).filter(p=>p.src===id).forEach(p=>o.push({who:'du',n:+p.qty||1,me:true}));return o}
+const freeOf=(m,i)=>Math.max(0,(+i.qty||1)-takesOf(m,i.id).reduce((s,t)=>s+t.n,0));
+function syncTakes(m){const k=myKey();const want={};myTakes(m).forEach(p=>{const id=p.src+'|'+k;const it=(m.items||[]).find(i=>i.id===p.src);
+    want[id]={id,item:p.src,uid:k,who:myName(m),nm:it?it.name:p.name,n:(want[id]?want[id].n:0)+(+p.qty||1)}});
+  const cur=(m.takes||[]).filter(t=>t.uid!==k&&!(t.uid==='local'&&k!=='local')&&(m.items||[]).some(i=>i.id===t.item));
+  const old=Object.fromEntries((m.takes||[]).filter(t=>t.uid===k).map(t=>[t.id,t]));
+  Object.values(want).forEach(w=>{const o=old[w.id];cur.push(o&&o.n===w.n&&o.who===w.who&&o.nm===w.nm?o:w)});
+  if(JSON.stringify(cur)!==JSON.stringify(m.takes||[]))m.takes=cur}
 let TEAM={ok:false,setup:true,me:LS.get('ck_teamme',null),admin:false,hasAdmin:true,pool:[],logins:[]},admOpen=false,poolPick=false,rmSelfAt=0,tdRmQ=null;
 const myName=m=>(TEAM.me||S.name||(SES&&SES.user&&SES.user.email)||'Ich');
 const onTeam=(m,n)=>(m.team||[]).some(t=>t&&t.name===n);
@@ -677,7 +690,7 @@ const store={cloud:false,timer:null,busy:false,again:false,
     catch(e){this.cloud=false;if(e.status===401){setSession(null);renderProfile();showLogin('Sitzung abgelaufen. Bitte erneut anmelden – deine Änderungen bleiben erhalten.')}}
     this.busy=false;setStatus();if(this.again){this.again=false;this.push()}}
 };
-function save(){store.save()}
+function save(){(S.missions||[]).forEach(syncTakes);store.save()}
 window.addEventListener('online',()=>{if(SES)store.pull()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&SES)store.pull()});
 function setStatus(){const el=$('syncState');if(!el)return;
@@ -937,18 +950,19 @@ function addDestSilent(){const f=mForm;const c=f.c==='__new'?f.newC.trim():f.c;c
 
 
 /* ---------- Gemeinsame Einsätze (Team) ---------- */
-const SH_KINDS=['items','todos','trips','team'];
+const SH_KINDS=['items','todos','trips','team','takes'];
 const shMeta=m=>({name:m.name||'',dest:m.dest||[],from:m.from||'',to:m.to||'',note:m.note||'',closed:!!m.closed});
 const shStrip=r=>{const o=Object.assign({},r);delete o.u;return JSON.stringify(o)};
 const shLocalJSON=m=>JSON.stringify([shMeta(m)].concat(SH_KINDS.map(k=>m[k]||[])));
 const LOG_DAYS=7;
 function shHash(x){let h=5381;for(let i=0;i<x.length;i++)h=((h<<5)+h+x.charCodeAt(i))|0;return (h>>>0).toString(36)}
-function shDiffLog(m,base,loc,lm,now){if(!m._base)return [];const out=[],who=myName(m);const L={items:'Gegenstand',todos:'To-do',trips:'Fahrt',team:'Beamter'};
-  const nmOf=(k,o)=>String((k==='todos'?o.text:o.name)||'');
+function shDiffLog(m,base,loc,lm,now){if(!m._base)return [];const out=[],who=myName(m);const L={items:'Gegenstand',todos:'To-do',trips:'Fahrt',team:'Beamter',takes:'Übernahme'};
+  const nmOf=(k,o)=>String((k==='todos'?o.text:k==='takes'?o.nm:o.name)||'');
   SH_KINDS.forEach(k=>{const br=base.recs[k]||{};
     Object.values(loc[k]).forEach(r=>{const b=br[r.id];const st=shStrip(r);if(b&&b.s===st)return;let o=null;try{o=b?JSON.parse(b.s):null}catch(e){}
       const nm=nmOf(k,r);let txt;
-      if(!o){if(k==='team'&&nm===who)return;txt=(k==='items'&&(m._mv||[]).includes(r.id))?nm+' aus persönlicher Liste in gemeinsame verschoben':L[k]+' hinzugefügt: '+nm}
+      if(k==='takes'){txt=o?nm+': jetzt '+r.n+' Stück in der eigenen Liste':'nimmt '+r.n+'× '+nm+' in die eigene Liste'}
+      else if(!o){if(k==='team'&&nm===who)return;txt=(k==='items'&&(m._mv||[]).includes(r.id))?nm+' aus persönlicher Liste in gemeinsame verschoben':L[k]+' hinzugefügt: '+nm}
       else if(k==='items'&&o.st!==r.st)txt=nm+' → '+((STK[r.st]||{}).t||r.st);
       else if(k==='todos'&&(o.st!==r.st||o.done!==r.done)){const sk=r.st||(r.done?'erledigt':'offen');txt='To-do „'+nm+'“ → '+((TST.find(x=>x.k===sk)||{}).t||sk)}
       else if(k==='todos'&&(o.who||'')!==(r.who||''))txt='To-do „'+nm+'“ zuständig: '+(r.who||'niemand');
@@ -956,7 +970,7 @@ function shDiffLog(m,base,loc,lm,now){if(!m._base)return [];const out=[],who=myN
       else txt=L[k]+' geändert: '+nm;
       out.push({id:shHash(k+r.id+'|'+(b?b.s:'')+'>'+st),t:now,who,txt})});
     Object.keys(br).forEach(id=>{if(loc[k][id]||(base.dels&&base.dels[id]>=br[id].u))return;let o={};try{o=JSON.parse(br[id].s)}catch(e){}
-      out.push({id:shHash('del'+id),t:now,who,txt:(k==='items'&&(m._mv||[]).includes(id))?nmOf(k,o)+' aus gemeinsamer Liste in persönliche verschoben':L[k]+' entfernt: '+nmOf(k,o)})})});
+      out.push({id:shHash('del'+id),t:now,who,txt:k==='takes'?'legt '+nmOf(k,o)+' zurück in die gemeinsame Liste':(k==='items'&&(m._mv||[]).includes(id))?nmOf(k,o)+' aus gemeinsamer Liste in persönliche verschoben':L[k]+' entfernt: '+nmOf(k,o)})})});
   if(base.meta&&base.meta.s!==lm)out.push({id:shHash('meta'+lm),t:now,who,txt:'Einsatzdaten geändert'});
   return out}
 function logHTML(m){const lg=(m.log||[]).filter(e=>e.t>=Date.now()-LOG_DAYS*864e5);
@@ -971,7 +985,7 @@ function logHTML(m){const lg=(m.log||[]).filter(e=>e.t>=Date.now()-LOG_DAYS*864e
   return h+`</div>`}
 function teamErr(e){const t=String(e&&e.message||e);if(/not_admin/.test(t))return 'Nur der Verwalter darf das.';if(/admin_exists/.test(t))return 'Es gibt schon einen Verwalter.';if(/name_assigned/.test(t))return 'Name ist noch einem Login zugeordnet – zuerst Zuordnung entfernen.';if(/name_exists|duplicate/.test(t))return 'Diesen Namen gibt es schon.';if(/does not exist|PGRST20|404/.test(t))return 'Team-Pool in Supabase noch nicht eingerichtet.';return deErr(e)}
 function shErr(e){const t=String(e&&e.message||e);if(/relation .*does not exist|shared_missions|mission_members|join_mission|404|PGRST20/i.test(t))return 'Die Team-Funktion ist in Supabase noch nicht eingerichtet (SQL-Block fehlt).';if(/code_not_found/.test(t))return 'Diesen Code gibt es nicht. Bitte prüfen.';return deErr(e)}
-async function shSync(m,quiet){if(!SES||!m.shared||m.shared.lost)return false;
+async function shSync(m,quiet){if(!SES||!m.shared||m.shared.lost)return false;syncTakes(m);
   if(!await ensureSession())return false;
   const base=m._base||{recs:{},dels:{},meta:null};const now=Date.now();const snap=shLocalJSON(m);
   const loc={};SH_KINDS.forEach(k=>{loc[k]={};(m[k]||[]).forEach(r=>{if(!r||!r.id)return;const b=(base.recs[k]||{})[r.id];const st=shStrip(r);loc[k][r.id]=Object.assign({},r,{u:b&&b.s===st?b.u:now})})});
@@ -1069,19 +1083,24 @@ function viewPackliste(){const m=curM();if(!m){$('view').innerHTML=noMission();r
     if(gc)return;
     g.subs.forEach(sg=>{if(sg.s){const sk=g.c+'\u0001'+sg.s,sc=colG.includes(sk),sa=sg.items,sn=sa.filter(i=>i.st!=='nb').length,sp=sa.filter(i=>i.st==='gepackt').length;
         h+=`<button class="subh sbtn" type="button" data-a="grp" data-v="${esc(sk)}" aria-expanded="${!sc}"><span>${sc?'▸':'▾'} ${esc(sg.s)}</span><span>${sp}/${sn}</span></button>`;if(sc)return}
-      sg.items.forEach(i=>{const o=openItem===i.id;
-        h+=`<div class="irow st-${i.st}"><button class="iname" type="button" data-a="iopen" data-v="${i.id}" aria-expanded="${o}"><span class="nm">${+i.qty>1?esc(i.qty)+'× ':''}${esc(i.name)}</span>${i.serial||i.note?`<span class="meta">${esc([i.serial?'Nr. '+i.serial:'',i.note].filter(Boolean).join(' · '))}</span>`:''}</button>
+      sg.items.forEach(i=>{const o=openItem===i.id;const sh=packFor!=='mine',tk=sh?takesOf(m,i.id):[],fr=sh?freeOf(m,i):0,srcIt=!sh&&i.src?(m.items||[]).find(x=>x.id===i.src):null;
+        const tkTxt=tk.length?(fr?fr+' noch frei':'alle vergeben')+' · '+tk.map(t=>t.who+' '+t.n).join(' · '):'';
+        h+=`<div class="irow st-${i.st}"><button class="iname" type="button" data-a="iopen" data-v="${i.id}" aria-expanded="${o}"><span class="nm">${+i.qty>1?esc(i.qty)+'× ':''}${esc(i.name)}</span>${i.serial||i.note?`<span class="meta">${esc([i.serial?'Nr. '+i.serial:'',i.note].filter(Boolean).join(' · '))}</span>`:''}${tkTxt?`<span class="meta tkm">▸ ${esc(tkTxt)}</span>`:''}${srcIt?`<span class="meta tkm">▸ aus der gemeinsamen Liste (${esc(srcIt.qty||1)} gesamt)</span>`:''}</button>
           <div class="sbtns" role="group" aria-label="Status ${esc(i.name)}">${ST.map(x=>`<button class="sb s-${x.k}${i.st===x.k?' on':''}" type="button" data-a="setst" data-v="${i.id}" data-s="${x.k}" aria-pressed="${i.st===x.k}" title="${esc(x.t)}"><span aria-hidden="true">${x.i}</span><small>${esc(x.s)}</small></button>`).join('')}</div>
           ${o?`<div class="idet"><label class="lbl" for="inm_${i.id}">Bezeichnung</label><input class="field" id="inm_${i.id}" data-inm="${i.id}" maxlength="60" value="${esc(i.name)}" style="margin-bottom:10px"><div class="grid2"><div><label class="lbl" for="iq_${i.id}">Anzahl</label><input class="field" type="number" min="1" max="999" id="iq_${i.id}" data-iq="${i.id}" value="${esc(i.qty)}"></div>
             <div><label class="lbl" for="is_${i.id}">Seriennummer</label><input class="field" id="is_${i.id}" data-is="${i.id}" maxlength="40" value="${esc(i.serial)}" placeholder="optional"></div></div>
             <label class="lbl" for="in_${i.id}" style="margin-top:10px">Beschreibung</label><input class="field" id="in_${i.id}" data-in="${i.id}" maxlength="200" value="${esc(i.note)}" placeholder="z. B. Modell, Größe, bei Kamerad X abholen">
             <p class="status" style="margin-top:6px">Änderungen hier gelten nur für diesen Einsatz. Für alle Einsätze: unten bei „Gegenstände hinzufügen“ → „✎ Bearbeiten“.</p>
-            <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="imv" data-v="${i.id}">${packFor==='mine'?'⇄ In gemeinsame Liste':'⇄ In meine Liste'}</button><button class="btn danger" type="button" data-a="irm" data-v="${i.id}">Aus der Liste entfernen</button><button class="btn" type="button" data-a="iopen" data-v="${i.id}">Schließen</button></div></div>`:''}</div>`})})});
+            ${sh&&canEdit(m)?(fr?`<span class="lbl" style="margin-top:12px">Zu mir nehmen</span><div class="row" style="align-items:center">${fr>1?`<input class="field" type="number" min="1" max="${fr}" id="tk_${i.id}" value="1" style="width:90px" aria-label="Stück">`:''}<button class="btn solid" type="button" data-a="itake" data-v="${i.id}">${fr>1?'Stück':'1 Stück'} in meine Liste</button></div><p class="status" style="margin-top:6px">In der gemeinsamen Liste bleiben trotzdem alle ${esc(i.qty||1)} sichtbar, mit Vermerk, wer wie viele hat.</p>`:`<p class="status" style="margin-top:10px">Alle Stück sind schon vergeben.</p>`):''}
+            <div class="row" style="margin-top:10px">${sh?'':srcIt?`<button class="btn solid" type="button" data-a="iback" data-v="${i.id}">↩ Zurück in die gemeinsame Liste</button>`:`<button class="btn solid" type="button" data-a="imv" data-v="${i.id}">⇄ In gemeinsame Liste</button>`}<button class="btn danger" type="button" data-a="irm" data-v="${i.id}">Aus der Liste entfernen</button><button class="btn" type="button" data-a="iopen" data-v="${i.id}">Schließen</button></div></div>`:''}</div>`})})});
   h+=(canEdit(m)?addPanel(m):'')+`<p class="status" id="syncState"></p>`;
   $('view').innerHTML=h;
-  $('view').querySelectorAll('[data-iq]').forEach(x=>x.addEventListener('change',()=>{const i=findIt(m,x.dataset.iq);i.qty=Math.max(1,+x.value||1);save()}));
+  $('view').querySelectorAll('[data-iq]').forEach(x=>x.addEventListener('change',()=>{const i=findIt(m,x.dataset.iq);let q=Math.max(1,+x.value||1);
+    if(i.src){const s=(m.items||[]).find(y=>y.id===i.src);if(s){const max=Math.max(1,(+s.qty||1)-takesOf(m,s.id).filter(t=>!t.me).reduce((a,t)=>a+t.n,0));if(q>max){q=max;toast('Nur noch '+max+' Stück frei')}}}
+    else{const mn=takesOf(m,i.id).reduce((a,t)=>a+t.n,0);if((m.items||[]).includes(i)&&q<mn){q=mn;toast(mn+' Stück sind schon vergeben')}}
+    i.qty=q;x.value=q;save();const y=window.scrollY;render();window.scrollTo(0,y)}));
   $('view').querySelectorAll('[data-is]').forEach(x=>x.addEventListener('change',()=>{const i=findIt(m,x.dataset.is);i.serial=x.value.trim();save()}));
-  $('view').querySelectorAll('[data-inm]').forEach(x=>x.addEventListener('change',()=>{const i=findIt(m,x.dataset.inm);const v=x.value.trim();if(v){i.name=v;save();const y=window.scrollY;render();window.scrollTo(0,y)}else x.value=i.name}));
+  $('view').querySelectorAll('[data-inm]').forEach(x=>x.addEventListener('change',()=>{const i=findIt(m,x.dataset.inm);const v=x.value.trim();if(v){i.name=v;(m.pitems||[]).forEach(p=>{if(p.src===i.id)p.name=v});save();const y=window.scrollY;render();window.scrollTo(0,y)}else x.value=i.name}));
   $('view').querySelectorAll('[data-in]').forEach(x=>x.addEventListener('change',()=>{const i=findIt(m,x.dataset.in);i.note=x.value.trim();save()}));
   $('view').querySelectorAll('[data-tog]').forEach(cb=>cb.addEventListener('change',()=>{const [c,sb,n]=cb.dataset.tog.split('\u0001');const L=PL(m);const ex=L.find(i=>i.cat===c&&i.sub===sb&&i.name===n);
     if(ex)m[LK()]=L.filter(i=>i!==ex);else L.push(catItem(c,sb,n));save();const y=window.scrollY;render();window.scrollTo(0,y)}));
@@ -1576,6 +1595,11 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
       if(m.shared)m._mv=(m._mv||[]).concat([i.id]);
       if(!dup){const n=Object.assign({},i,{id:uid()});m[dst].push(n);if(m.shared)m._mv.push(n.id)}
       openItem=null;save();toast(i.name+(dup?' war dort schon vorhanden – hier entfernt':(toMine?' → in deine persönliche Liste verschoben':' → in die gemeinsame Liste verschoben')));keep();break}
+    case 'itake':{const i=(m.items||[]).find(x=>x.id===v);if(!i)break;const fr=freeOf(m,i);if(!fr){toast('Alle Stück sind schon vergeben');break}
+      const n=Math.min(fr,Math.max(1,+(($('tk_'+v)||{}).value)||1));m.pitems=m.pitems||[];const ex=m.pitems.find(p=>p.src===v);
+      if(ex)ex.qty=(+ex.qty||1)+n;else m.pitems.push({id:uid(),cat:i.cat,sub:i.sub,name:i.name,qty:n,serial:'',note:i.note||'',st:'offen',src:v});
+      openItem=null;save();toast(n+'× '+i.name+' in deine Liste – gemeinsam bleiben alle '+(i.qty||1)+' sichtbar');keep();break}
+    case 'iback':{const p=(m.pitems||[]).find(x=>x.id===v);if(!p)break;m.pitems=m.pitems.filter(x=>x!==p);openItem=null;save();toast(p.name+' zurück in der gemeinsamen Liste');keep();break}
     case 'irm':{const i=findIt(m,v);m.items=(m.items||[]).filter(x=>x.id!==v);m.pitems=(m.pitems||[]).filter(x=>x.id!==v);openItem=null;save();toast((i?i.name:'Gegenstand')+' aus der Liste entfernt');keep();break}
     case 'addtog':addOpen=!addOpen;adderOpen=null;rmMode={key:null,sel:[]};render();if(addOpen){const p=document.querySelector('.addpanel');if(p)p.scrollIntoView({block:'start'})}break;
     case 'tmadd':{const n=($('fTeam').value||'').trim();if(!n){$('fTeam').focus();return}if(!mForm.team.some(t=>t.name===n))mForm.team.push({id:uid(),name:n});keep();setTimeout(()=>{try{$('fTeam').focus()}catch(e){}},30);break}
