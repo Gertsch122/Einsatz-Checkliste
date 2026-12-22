@@ -577,7 +577,7 @@ function srcTodos(f){if(!f.start)return null;
   if(f.start.startsWith('tpl:')){const t=(S.templates||[]).find(x=>'tpl:'+x.id===f.start);return t&&(t.todos||[]).length?{lbl:'Aus Vorlage „'+t.name+'“',list:(t.todos||[]).map(x=>({text:x,note:''}))}:null}
   if(f.start.startsWith('m:')){const o=S.missions.find(x=>'m:'+x.id===f.start);return o&&(o.todos||[]).length?{lbl:'Aus Urlaub „'+o.name+'“',list:o.todos.map(x=>({text:x.text,note:x.note||''}))}:null}
   return null}
-function sugRows(m){let r=todoL().map(x=>{const on=m.todos.some(y=>y.text===x);
+function sugRows(m){let r=todoL().map(x=>{const on=TL(m).some(y=>y.text===x);
     if(sugEdit&&sugRen===x)return `<div class="arow" style="padding-left:12px;cursor:default;flex-wrap:wrap"><input class="field" id="sugRenIn" maxlength="160" value="${esc(x)}" style="flex:1;min-width:0"><button class="btn sm solid" type="button" data-a="sugrensave" data-v="${esc(x)}">Speichern</button><button class="btn sm" type="button" data-a="sugren" data-v="">Abbrechen</button></div>`;
     if(!sugEdit)return tdRow('tdsugt',x,on);
     return `<div class="arow" style="padding-left:12px;cursor:default"><label style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer"><input class="ack" type="checkbox" data-a="tdsugt" data-v="${esc(x)}"${on?' checked':''}><span class="an">${esc(x)}</span></label><button class="btn sm" type="button" data-a="sugren" data-v="${esc(x)}" aria-label="${esc(x)} umbenennen">✎</button><button class="btn sm danger" type="button" data-a="sugdel" data-v="${esc(x)}" aria-label="${esc(x)} löschen">✕</button></div>`}).join('');
@@ -689,8 +689,12 @@ function when(m){const t=today();if(!m.from)return '';if(m.from>t){const d=dayDi
 const TST=[{k:'offen',i:'⬜',t:'Offen'},{k:'teil',i:'⏳',t:'Teilweise'},{k:'erledigt',i:'✅',t:'Erledigt'}];
 const tst=x=>x.st||(x.done?'erledigt':'offen');
 function setTst(x,k){x.st=k;x.done=k==='erledigt';x.doneAt=k==='erledigt'?(x.doneAt||today()):'';}
-const openTodos=m=>(m.todos||[]).filter(x=>tst(x)!=='erledigt');
-const teilTodos=m=>(m.todos||[]).filter(x=>tst(x)==='teil');
+let todoFor='gemeinsam';
+const TK=()=>todoFor==='mine'?'ptodos':'todos';
+const TL=m=>{if(!Array.isArray(m[TK()]))m[TK()]=[];return m[TK()]};
+const allTd=m=>(m.todos||[]).concat(m.ptodos||[]);
+const openTodos=m=>allTd(m).filter(x=>tst(x)!=='erledigt');
+const teilTodos=m=>allTd(m).filter(x=>tst(x)==='teil');
 const overdue=m=>openTodos(m).filter(x=>x.due&&x.due<today());
 function newItem(cat,sub,name,o){o=o||{};return {id:uid(),cat,sub:sub||'',name,qty:o.qty||1,serial:o.serial||'',note:o.note||'',st:'offen'}}
 
@@ -1018,7 +1022,7 @@ function saveForm(){const f=mForm;readForm();
   if(!f.name.trim()){const e=$('fErr');e.textContent='Bitte eine Bezeichnung oder Destination eingeben.';e.hidden=false;$('fName').focus();return}
   if(f.from&&f.to&&f.to<f.from){const e=$('fErr');e.textContent='Das Bis-Datum liegt vor dem Von-Datum.';e.hidden=false;return}
   if(f.id){const m=S.missions.find(x=>x.id===f.id);Object.assign(m,{name:f.name.trim(),dest:f.dest,from:f.from,to:f.to,note:f.note,team:f.team});toast('Gespeichert')}
-  else{const m={id:uid(),name:f.name.trim(),dest:f.dest,from:f.from,to:f.to,note:f.note,created:today(),closed:false,items:[],todos:[],pitems:[],team:f.team};
+  else{const m={id:uid(),name:f.name.trim(),dest:f.dest,from:f.from,to:f.to,note:f.note,created:today(),closed:false,items:[],todos:[],pitems:[],ptodos:[],team:f.team};
     if(f.start==='katalog')catsL().forEach(c=>subsOf(c).forEach(s=>itemsOf(c,s).forEach(n=>m.items.push(catItem(c,s,n)))));
     else if(f.start.startsWith('tpl:')){const t=(S.templates||[]).find(x=>'tpl:'+x.id===f.start);if(t){t.items.forEach(i=>m.items.push(newItem(i.cat,i.sub,i.name,{qty:i.qty,note:i.note})));(t.todos||[]).filter(x=>!(f.srcOff||[]).includes(x)).forEach(x=>m.todos.push({id:uid(),text:x,due:'',done:false}))}}
     else if(f.start.startsWith('m:')){const o=S.missions.find(x=>'m:'+x.id===f.start);if(o){o.items.forEach(i=>m.items.push(newItem(i.cat,i.sub,i.name,{qty:i.qty,serial:i.serial,note:i.note})));o.todos.filter(x=>!(f.srcOff||[]).includes(x.text)).forEach(x=>m.todos.push({id:uid(),text:x.text,due:'',note:x.note||'',st:'offen',done:false}))}}
@@ -1113,7 +1117,7 @@ function shSchedule(ms){if(!SES)return;clearTimeout(shTimer);shTimer=setTimeout(
 async function shSyncAll(quiet){if(shBusy){shAgain=true;return}shBusy=true;let changed=false;
   try{if(SES&&await ensureSession()){try{const list=(await sbFetch('/rest/v1/urlaub_shared?select=id'))||[];shSetup=true;const ids=new Set(list.map(r=>r.id));
       const have=new Set((S.missions||[]).filter(x=>x.shared).map(x=>x.shared.id));
-      list.forEach(r=>{if(!have.has(r.id)){S.missions=(S.missions||[]).concat([{id:'sh_'+r.id,name:'Gemeinsamer Urlaub',dest:[],from:'',to:'',note:'',created:today(),closed:false,items:[],todos:[],trips:[],team:[],pitems:[],shared:{id:r.id,owner:false}}]);changed=true}});
+      list.forEach(r=>{if(!have.has(r.id)){S.missions=(S.missions||[]).concat([{id:'sh_'+r.id,name:'Gemeinsamer Urlaub',dest:[],from:'',to:'',note:'',created:today(),closed:false,items:[],todos:[],trips:[],team:[],pitems:[],ptodos:[],shared:{id:r.id,owner:false}}]);changed=true}});
       (S.missions||[]).forEach(x=>{if(x.shared&&x._base&&!ids.has(x.shared.id))x.shared.lost=true})}catch(e){if(shMissing(e))shSetup=false}}
     for(const m of (S.missions||[]).filter(x=>x.shared&&!x.shared.lost)){try{if(await shSync(m,true))changed=true}catch(e){}}
     const gone=(S.missions||[]).filter(x=>x.shared&&x.shared.lost);if(gone.length){toast(gone.length===1?'„'+gone[0].name+'“ ist nicht mehr mit dir geteilt':gone.length+' Urlaube sind nicht mehr mit dir geteilt');gone.forEach(g=>(g.docs||[]).forEach(d=>IDB.del(d.id).catch(()=>{})));S.missions=S.missions.filter(x=>!gone.includes(x));if(gone.some(g=>g.id===S.cur))S.cur=null;changed=true}}finally{shBusy=false}
@@ -1136,7 +1140,7 @@ async function shJoin(){const code=($('jCode').value||'').trim().toUpperCase().r
   if((S.missions||[]).some(x=>x.shared&&x.shared.code===code&&!x.shared.lost)){LS.set('ul_join',null);return err('Diesem Urlaub bist du schon beigetreten.')}
   $('jGo').disabled=true;
   try{if(!await ensureSession())return;const id=await rpc('join_urlaub',{p_code:code,p_name:name});LS.set('ul_join',null);
-    const m={id:'sh_'+id,name:'Gemeinsamer Urlaub',dest:[],from:'',to:'',note:'',created:today(),closed:false,items:[],todos:[],trips:[],team:[],pitems:[],shared:{id,code,owner:false,me:name},_plog:[{id:uid(),t:Date.now(),who:name,txt:'ist dem Urlaub beigetreten'}]};
+    const m={id:'sh_'+id,name:'Gemeinsamer Urlaub',dest:[],from:'',to:'',note:'',created:today(),closed:false,items:[],todos:[],trips:[],team:[],pitems:[],ptodos:[],shared:{id,code,owner:false,me:name},_plog:[{id:uid(),t:Date.now(),who:name,txt:'ist dem Urlaub beigetreten'}]};
     S.missions=(S.missions||[]).concat([m]);await shSync(m);if(!(m.team||[]).some(t=>t.name===name)){m.team.push({id:uid(),name});await shSync(m)}
     S.cur=m.id;joinOpen=false;save();toast('Beigetreten: '+m.name);location.hash='packliste'}
   catch(e){err(shErr(e));$('jGo').disabled=false}}
@@ -1158,7 +1162,7 @@ function groupsOf(m,items){const order=catsL().concat(Array.from(new Set(items.m
 function viewPackliste(){const m=curM();if(!m){$('view').innerHTML=noMission();return}
   const all=PL(m);const counts=Object.fromEntries(ST.map(x=>[x.k,all.filter(i=>i.st===x.k).length]));
   const items=fStatus==='alle'?all:all.filter(i=>i.st===fStatus);
-  let h=mSel()+`<div class="sec" style="padding-top:6px">${progBarL(all)}
+  let h=mSel()+listSel(m)+`<div class="sec" style="padding-top:6px">${progBarL(all)}
     <span class="lbl" style="margin-top:14px">Filter</span><div class="row"><button class="chip${fStatus==='alle'?' on':''}" type="button" data-a="filt" data-v="alle" aria-pressed="${fStatus==='alle'}">Alle ${all.length}</button>${ST.map(x=>`<button class="chip${fStatus===x.k?' on':''}" type="button" data-a="filt" data-v="${x.k}" aria-pressed="${fStatus===x.k}">${x.i} ${esc(x.s)} ${counts[x.k]}</button>`).join('')}</div>${all.length?`<div class="row" style="margin-top:10px"><button class="btn sm" type="button" data-a="grpall" data-v="close">▸ Alle zuklappen</button><button class="btn sm" type="button" data-a="grpall" data-v="open">▾ Alle aufklappen</button></div>`:''}</div>`;
   if(!all.length)h+=`<div class="empty"><p>${packFor==='mine'?'Deine persönliche Packliste ist noch leer. Nur du siehst sie.':'Die Packliste ist noch leer.'}</p><p>Unten bei „Gegenstände hinzufügen“ eine Kategorie aufklappen und Gegenstände anhaken.</p></div>`;
   else if(!items.length)h+=`<p class="status">Keine Gegenstände mit Status „${esc(STK[fStatus].t)}“.</p>`;
@@ -1175,7 +1179,7 @@ function viewPackliste(){const m=curM();if(!m){$('view').innerHTML=noMission();r
             <div><label class="lbl" for="is_${i.id}">Seriennummer</label><input class="field" id="is_${i.id}" data-is="${i.id}" maxlength="40" value="${esc(i.serial)}" placeholder="optional"></div></div>
             <label class="lbl" for="in_${i.id}" style="margin-top:10px">Beschreibung</label><input class="field" id="in_${i.id}" data-in="${i.id}" maxlength="200" value="${esc(i.note)}" placeholder="z. B. Größe, Farbe, ausborgen von …">
             <p class="status" style="margin-top:6px">Änderungen hier gelten nur für diesen Urlaub. Für alle Urlaube: unten bei „Gegenstände hinzufügen“ → „✎ Bearbeiten“.</p>
-            <div class="row" style="margin-top:10px"><button class="btn danger" type="button" data-a="irm" data-v="${i.id}">Aus der Liste entfernen</button><button class="btn" type="button" data-a="iopen" data-v="${i.id}">Schließen</button></div></div>`:''}</div>`})})});
+            <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="imv" data-v="${i.id}">${packFor==='mine'?'⇄ In gemeinsame Liste':'⇄ In meine Liste'}</button><button class="btn danger" type="button" data-a="irm" data-v="${i.id}">Aus der Liste entfernen</button><button class="btn" type="button" data-a="iopen" data-v="${i.id}">Schließen</button></div></div>`:''}</div>`})})});
   h+=(canEdit(m)?addPanel(m):'')+`<p class="status" id="syncState"></p>`;
   $('view').innerHTML=h;
   $('view').querySelectorAll('[data-iq]').forEach(x=>x.addEventListener('change',()=>{const i=findIt(m,x.dataset.iq);i.qty=Math.max(1,+x.value||1);save()}));
@@ -1188,7 +1192,7 @@ function viewPackliste(){const m=curM();if(!m){$('view').innerHTML=noMission();r
 function progBarL(L){const n=L.filter(i=>i.st!=='nb').length,p=L.filter(i=>i.st==='gepackt').length,pct=n?Math.round(p*100/n):0;return `<div class="bar"><div class="t"><span>Eingepackt</span><span>${p} / ${n} · ${pct} %</span></div><div class="track"><div class="fill" style="width:${pct}%"></div></div></div>`}
 function listSel(m){const g=(m.items||[]).length,mi=(m.pitems||[]).length;
   return `<div class="sec" style="padding:4px 0 10px"><span class="lbl">Liste</span><div class="seg"><button class="chip${packFor==='gemeinsam'?' on':''}" type="button" data-a="packfor" data-v="gemeinsam" aria-pressed="${packFor==='gemeinsam'}">Gemeinsam · ${g}</button><button class="chip${packFor==='mine'?' on':''}" type="button" data-a="packfor" data-v="mine" aria-pressed="${packFor==='mine'}">Meine Liste · ${mi}</button></div>
-    <p class="status" style="margin-top:6px">${packFor==='mine'?'Persönliche Liste von '+esc(myName(m))+' – nur du siehst sie.':(m.shared?'Alle Beamten des Urlaubs bearbeiten diese Liste gemeinsam.':'Gemeinsame Ausrüstung des Teams.')}</p></div>`}
+    <p class="status" style="margin-top:6px">${packFor==='mine'?'Deine persönliche Liste – nur du siehst sie.':(m.shared&&!m.shared.lost?'Alle im Urlaub sehen und bearbeiten diese Liste.':'Für alle, die du zu diesem Urlaub einlädst.')}</p></div>`}
 function addPanel(m){if(!addOpen)return `<div class="sec"><button class="btn solid big" type="button" data-a="addtog">+ Gegenstände hinzufügen</button></div>`;
   if(catEdit)return addPanelChips(m);
   const L=PL(m);const inL=(c,sb,n)=>L.some(i=>i.cat===c&&i.sub===sb&&i.name===n);const SEP='\u0001';
@@ -1231,29 +1235,32 @@ function bindAdder(){const i=$('addIn');if(i){i.focus();i.addEventListener('keyd
 
 /* ---------- TO-DO ---------- */
 function whoOpts(m,sel){const names=(m.team||[]).map(t=>t.name);if(sel&&!names.includes(sel))names.push(sel);return `<option value=>– niemand –</option>`+names.map(n=>`<option${n===sel?' selected':''}>${esc(n)}</option>`).join('')}
+function tdSel(m){const g=(m.todos||[]).filter(x=>tst(x)!=='erledigt').length,mi=(m.ptodos||[]).filter(x=>tst(x)!=='erledigt').length;
+  return `<div class="sec" style="padding:4px 0 10px"><span class="lbl">To-do-Liste</span><div class="seg"><button class="chip${todoFor==='gemeinsam'?' on':''}" type="button" data-a="todofor" data-v="gemeinsam" aria-pressed="${todoFor==='gemeinsam'}">Gemeinsam · ${g} offen</button><button class="chip${todoFor==='mine'?' on':''}" type="button" data-a="todofor" data-v="mine" aria-pressed="${todoFor==='mine'}">Meine To-dos · ${mi} offen</button></div>
+    <p class="status" style="margin-top:6px">${todoFor==='mine'?'Deine persönlichen To-dos – nur du siehst sie.':(m.shared&&!m.shared.lost?'Alle im Urlaub sehen und bearbeiten diese To-dos.':'Für alle, die du zu diesem Urlaub einlädst.')}</p></div>`}
 function todoSeg(m){const tr=(m.trips||[]);const bs=tr.length?borders(curTrip(m)):[];
   return `<div class="sec" style="padding:4px 0 12px"><div class="seg"><button class="chip${todoTab==='aufgaben'?' on':''}" type="button" data-a="todotab" data-v="aufgaben" aria-pressed="${todoTab==='aufgaben'}">📋 Aufgaben · ${openTodos(m).length} offen</button><button class="chip${todoTab==='route'?' on':''}" type="button" data-a="todotab" data-v="route" aria-pressed="${todoTab==='route'}">🚗 Fahrtstrecke${tr.length?' · '+bs.filter(b=>b.x.at).length+'/'+bs.length:''}</button></div></div>`}
 function viewTodo(){const m=curM();if(!m){$('view').innerHTML=noMission();return}
   if(todoTab==='route'){$('view').innerHTML=mSel()+todoSeg(m)+routeHTML(m)+`<p class="status" id="syncState"></p>`;bindRoute(m);setStatus();return}
   const t=today(),byDue=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999');
-  const grp={offen:(m.todos||[]).filter(x=>tst(x)==='offen').sort(byDue),teil:(m.todos||[]).filter(x=>tst(x)==='teil').sort(byDue),erledigt:(m.todos||[]).filter(x=>tst(x)==='erledigt').sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''))};
+  const L=TL(m);const grp={offen:L.filter(x=>tst(x)==='offen').sort(byDue),teil:L.filter(x=>tst(x)==='teil').sort(byDue),erledigt:L.filter(x=>tst(x)==='erledigt').sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''))};
   const cls=x=>tst(x)==='erledigt'?'done':x.due&&x.due<t?'bad':x.due&&dayDiff(x.due,t)<=7?'due':'';
   const row=x=>{const k=tst(x),c=cls(x);
     if(tdEdit===x.id)return `<div class="todo2 edit"><label class="lbl" for="tdEd">Aufgabe</label><input class="field" id="tdEd" maxlength="160" value="${esc(x.text)}">
       <div class="grid2" style="margin-top:10px"><div><label class="lbl" for="tdEdDue">Fällig am</label><input class="field" type="date" id="tdEdDue" value="${esc(x.due)}"></div><div><label class="lbl" for="tdEdWho">Zuständig</label><select class="field" id="tdEdWho">${whoOpts(m,x.who||'')}</select></div></div>
       <label class="lbl" for="tdEdNote" style="margin-top:10px">Notiz</label><textarea class="field" id="tdEdNote" maxlength="1000" placeholder="z. B. Reisebüro angerufen, warte auf Rückmeldung">${esc(x.note||'')}</textarea>
-      <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="tdedsave" data-v="${x.id}">Speichern</button><button class="btn" type="button" data-a="tdedit" data-v="${x.id}">Abbrechen</button><button class="btn danger" type="button" data-a="tdrm" data-v="${x.id}">Löschen</button></div></div>`;
+      <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="tdedsave" data-v="${x.id}">Speichern</button><button class="btn" type="button" data-a="tdedit" data-v="${x.id}">Abbrechen</button><button class="btn" type="button" data-a="tdmv" data-v="${x.id}">${todoFor==='mine'?'⇄ In gemeinsame To-dos':'⇄ In meine To-dos'}</button><button class="btn danger" type="button" data-a="tdrm" data-v="${x.id}">Löschen</button></div></div>`;
     return `<div class="todo2 ts-${k} ${c}"><div style="display:flex;gap:8px;align-items:flex-start"><button class="ttxt" style="flex:1" type="button" data-a="tdedit" data-v="${x.id}" title="Antippen zum Bearbeiten">${esc(x.text)} <span aria-hidden="true" style="color:var(--lbl)">✎</span></button>${canEdit(m)?`<button class="btn sm danger" type="button" data-a="tdrmq" data-v="${x.id}" aria-label="${esc(x.text)} entfernen">${tdRmQ===x.id?'Wirklich entfernen?':'✕'}</button>`:''}</div>
       <p class="tmeta">${x.due?'Fällig: '+esc(fmtD(x.due)):'Kein Fälligkeitsdatum'}${c==='bad'?' · <span class="tw">Überfällig</span>':c==='due'?' · <span class="tw">Bald fällig</span>':''}${k==='erledigt'&&x.doneAt?' · erledigt am '+esc(fmtD(x.doneAt)):''}${x.who?' · <b class="who">Zuständig: '+esc(x.who)+'</b>':''}</p>
       ${x.note?`<p class="tnote">${esc(x.note).replace(/\n/g,'<br>')}</p>`:''}
       <div class="tsbtns" role="group" aria-label="Status ${esc(x.text)}">${TST.map(s=>`<button class="sb ts-${s.k}${k===s.k?' on':''}" type="button" data-a="tdst" data-v="${x.id}" data-s="${s.k}" aria-pressed="${k===s.k}"><span aria-hidden="true">${s.i}</span><small>${esc(s.t)}</small></button>`).join('')}</div></div>`};
   const sec=(k,lbl,empty)=>`<div class="sec"><span class="lbl">${lbl} (${grp[k].length})</span>${grp[k].length?grp[k].map(row).join(''):`<p class="status" style="margin:0">${empty}</p>`}</div>`;
-  let h=mSel()+todoSeg(m)+`<div class="sec" style="padding-top:6px${canEdit(m)?'':';display:none'}"><span class="lbl">Neue Aufgabe</span>
+  let h=mSel()+todoSeg(m)+tdSel(m)+`<div class="sec" style="padding-top:6px${canEdit(m)?'':';display:none'}"><span class="lbl">Neue Aufgabe${todoFor==='mine'?' (nur für dich)':''}</span>
     <input class="field" id="tdText" maxlength="160" placeholder="z. B. Koffer aus dem Keller holen">
     <div class="grid2" style="margin-top:10px"><div><label class="lbl" for="tdDue">Fällig am</label><input class="field" type="date" id="tdDue"></div><div><label class="lbl" for="tdWho">Zuständig</label><select class="field" id="tdWho">${whoOpts(m,'')}</select></div></div>
     <label class="lbl" for="tdNote" style="margin-top:10px">Notiz (optional)</label><textarea class="field" id="tdNote" maxlength="1000" placeholder="z. B. Ansprechpartner, Telefonnummer, was noch fehlt"></textarea>
     <div class="row" style="margin-top:10px"><button class="btn solid" type="button" data-a="tdadd">Aufgabe hinzufügen</button></div>
-    <span class="lbl" style="margin-top:16px">Vorschläge</span><div class="acc">${tdFold('sug','To-do-Vorschläge – anhaken zum Übernehmen',todoL().filter(x=>m.todos.some(y=>y.text===x)).length,todoL().length,
+    <span class="lbl" style="margin-top:16px">Vorschläge</span><div class="acc">${tdFold('sug','To-do-Vorschläge – anhaken zum Übernehmen',todoL().filter(x=>L.some(y=>y.text===x)).length,todoL().length,
       sugRows(m))}</div></div>
   ${sec('offen','⬜ Offen','Keine offenen Aufgaben.')}${sec('teil','⏳ Teilweise erledigt','Keine teilweise erledigten Aufgaben.')}${grp.erledigt.length?sec('erledigt','✅ Erledigt',''):''}
   <p class="status" id="syncState"></p>`;
@@ -1579,7 +1586,7 @@ async function packPdf(m){const err=$('pdfErr'),btn=document.querySelector('[dat
     doc.autoTable({startY:58,head:[['Kategorie','Gegenstand','Anz.','Seriennr.','Status','Bemerkung','Kontr.'].map(pdfTxt)],body:rows.map(r=>r.map(pdfTxt)),theme:'grid',margin:{left:14,right:14,bottom:16},
       styles:{font:'helvetica',fontSize:8.5,cellPadding:1.8,lineColor:[150,150,140],lineWidth:0.1,textColor:[20,20,20],valign:'top'},headStyles:{fillColor:[59,63,43],textColor:[240,236,220],fontStyle:'bold'},
       columnStyles:{0:{cellWidth:32},2:{cellWidth:11,halign:'right'},4:{cellWidth:27},6:{cellWidth:13}},didParseCell:d=>{if(d.section==='body'&&d.column.index===4){const f=FILL[kind[d.row.index]];if(f)d.cell.styles.fillColor=f}}});
-    const ord={offen:0,teil:1,erledigt:2};const td=(m.todos||[]).slice().sort((a,b)=>(ord[tst(a)]-ord[tst(b)])||(a.due||'9999').localeCompare(b.due||'9999'));
+    const ord={offen:0,teil:1,erledigt:2};const td=(m.todos||[]).concat((m.ptodos||[]).map(x=>Object.assign({},x,{text:x.text+' (persönlich)'}))).sort((a,b)=>(ord[tst(a)]-ord[tst(b)])||(a.due||'9999').localeCompare(b.due||'9999'));
     if(td.length){let y=doc.lastAutoTable.finalY+10;if(y>Hh-40){doc.addPage();y=20}doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('TO-DOS',14,y);
       doc.autoTable({startY:y+3,head:[['Aufgabe','Fällig','Status','Notiz'].map(pdfTxt)],body:td.map(x=>[x.text,x.due?fmtD(x.due):'',TST.find(q=>q.k===tst(x)).t+(tst(x)==='erledigt'&&x.doneAt?' '+fmtD(x.doneAt):''),x.note||''].map(pdfTxt)),theme:'grid',margin:{left:14,right:14,bottom:16},
         styles:{font:'helvetica',fontSize:8.5,cellPadding:1.8,lineColor:[150,150,140],lineWidth:0.1,textColor:[20,20,20],valign:'top'},headStyles:{fillColor:[59,63,43],textColor:[240,236,220],fontStyle:'bold'},columnStyles:{0:{cellWidth:55},1:{cellWidth:22},2:{cellWidth:30}},
@@ -1606,7 +1613,7 @@ function doAdd(key,v){v=(v||'').trim();if(!v){toast('Bitte eine Bezeichnung eing
   else if(key==='item'){const so=subObj(addCat,addSub);if(!so)return;const qty=Math.max(1,+(($('addQty')||{}).value)||1),desc=((($('addDesc')||{}).value)||'').trim();
     let it=so.items.find(x=>x.name===v);if(!it){it={id:uid(),name:v,qty,desc};so.items.push(it)}
     if(m&&!PL(m).some(i=>i.cat===addCat&&i.sub===addSub&&i.name===v))PL(m).push(newItem(addCat,addSub,v,{qty,note:desc}));toast(v+' hinzugefügt')}
-  else if(key==='todo'){if(!todoL().includes(v))S.todoList.push(v);if(m&&!m.todos.some(x=>x.text===v))m.todos.push({id:uid(),text:v,due:'',done:false})}
+  else if(key==='todo'){if(!todoL().includes(v))S.todoList.push(v);if(m&&!TL(m).some(x=>x.text===v))TL(m).push({id:uid(),text:v,due:'',done:false})}
   adderOpen=null;save();render()}
 function doRemove(){const key=rmMode.key,sel=rmMode.sel;
   if(key==='cat')S.catalog=S.catalog.filter(c=>!sel.includes(c.name));
@@ -1671,7 +1678,7 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
     case 'tdpick':{const f=mForm;f.tdPick=f.tdPick.includes(v)?f.tdPick.filter(x=>x!==v):f.tdPick.concat([v]);keep();break}
     case 'tdstd':{const had=stdL().includes(v);S.todoStd=had?stdL().filter(x=>x!==v):todoL().filter(x=>x===v||stdL().includes(x));if(mForm&&!had&&!stdL().filter(x=>x!==v).length)mForm.todos=true;save();keep();break}
     case 'tdstdadd':{const x=($('fStdNew').value||'').trim();if(!x){$('fStdNew').focus();return}if(!todoL().includes(x))S.todoList.push(x);if(!stdL().includes(x))S.todoStd=stdL().concat([x]);if(mForm)mForm.todos=true;save();toast('In die Standard-Liste aufgenommen');keep();setTimeout(()=>{try{$('fStdNew').focus()}catch(e){}},30);break}
-    case 'tdsugt':{const ex=m.todos.find(y=>y.text===v);if(ex){if(((ex.st&&ex.st!=='offen')||ex.done||ex.note||ex.who||ex.due)&&tdRmQ!==ex.id){tdRmQ=ex.id;toast('Dieses To-do wurde schon bearbeitet – nochmal abhaken zum Entfernen');keep();return}tdRmQ=null;m.todos=m.todos.filter(y=>y!==ex)}else m.todos.push({id:uid(),text:v,due:'',done:false});save();keep();break}
+    case 'tdsugt':{const ex=TL(m).find(y=>y.text===v);if(ex){if(((ex.st&&ex.st!=='offen')||ex.done||ex.note||ex.who||ex.due)&&tdRmQ!==ex.id){tdRmQ=ex.id;toast('Dieses To-do wurde schon bearbeitet – nochmal abhaken zum Entfernen');keep();return}tdRmQ=null;m[TK()]=TL(m).filter(y=>y!==ex)}else TL(m).push({id:uid(),text:v,due:'',done:false});save();keep();break}
     case 'sugedit':sugEdit=!sugEdit;sugRen=null;keep();break;
     case 'sugren':sugRen=v||null;keep();if(sugRen)setTimeout(()=>{try{$('sugRenIn').focus()}catch(e){}},30);break;
     case 'sugrensave':{const nv=($('sugRenIn').value||'').trim();if(!nv){toast('Bitte eine Bezeichnung eingeben');return}if(nv!==v&&todoL().includes(nv)){toast('Diesen Vorschlag gibt es schon');return}
@@ -1700,7 +1707,7 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
     case 'admtog':admOpen=!admOpen;keep();break;
     case 'admadd':{const n=($('admNew').value||'').trim();if(!n){$('admNew').focus();return}b.disabled=true;rpc('admin_add_name',{p_name:n}).then(()=>{toast(n+' angelegt');return teamAll()}).catch(e=>{toast(teamErr(e));b.disabled=false});break}
     case 'admrm':b.disabled=true;rpc('admin_remove_name',{p_name:v}).then(()=>{toast(v+' gelöscht');return teamAll()}).catch(e=>{toast(teamErr(e));b.disabled=false});break;
-    case 'tdrmq':if(tdRmQ!==v){tdRmQ=v;keep();return}m.todos=m.todos.filter(x=>x.id!==v);tdRmQ=null;if(tdEdit===v)tdEdit=null;save();toast('To-do entfernt');keep();break;
+    case 'tdrmq':if(tdRmQ!==v){tdRmQ=v;keep();return}m[TK()]=TL(m).filter(x=>x.id!==v);tdRmQ=null;if(tdEdit===v)tdEdit=null;save();toast('To-do entfernt');keep();break;
     case 'joinno':LS.set('ul_join',null);joinOpen=false;keep();break;
     case 'jointog':joinOpen=!joinOpen;if(!joinOpen)LS.set('ul_join',null);keep();if(joinOpen)setTimeout(()=>{try{$('jCode').focus()}catch(e){}},30);break;
     case 'shshare':{const mm=S.missions.find(x=>x.id===mForm.id);b.disabled=true;shShare(mm);break}
@@ -1734,7 +1741,7 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
     case 'edsave':doEdit();window.scrollTo(0,y);break;
     case 'inm':break;
     case 'tdedit':tdEdit=tdEdit===v?null:v;keep();if(tdEdit&&$('tdEd'))$('tdEd').focus();break;
-    case 'tdedsave':{const t=m.todos.find(x=>x.id===v);const nv=$('tdEd').value.trim();if(nv){t.text=nv;t.due=$('tdEdDue').value;t.note=$('tdEdNote').value.trim();t.who=$('tdEdWho').value}tdEdit=null;save();toast('Gespeichert');keep();break}
+    case 'tdedsave':{const t=TL(m).find(x=>x.id===v);const nv=$('tdEd').value.trim();if(nv){t.text=nv;t.due=$('tdEdDue').value;t.note=$('tdEdNote').value.trim();t.who=$('tdEdWho').value}tdEdit=null;save();toast('Gespeichert');keep();break}
     case 'tplopen':tplOpen=!tplOpen;keep();break;
     case 'tplnew':tplEd={id:null,name:'',sel:{},todos:[]};tAcc=[];keep();setTimeout(()=>{try{$('tName').focus()}catch(e){}},30);break;
     case 'tpledit':{const t=S.templates.find(x=>x.id===v);const sel={};(t.items||[]).forEach(i=>{sel[i.cat+TSEP+(i.sub||'')+TSEP+i.name]={qty:i.qty,note:i.note}});tplEd={id:t.id,name:t.name,sel,todos:(t.todos||[]).slice()};tAcc=[];keep();break}
@@ -1749,10 +1756,13 @@ $('view').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
     case 'rmsel':{const i=rmMode.sel.indexOf(v);if(i>=0)rmMode.sel.splice(i,1);else rmMode.sel.push(v);keep();break}
     case 'rmno':rmMode={key:null,sel:[]};keep();break;
     case 'rmgo':doRemove();window.scrollTo(0,y);break;
-    case 'tdadd':{const t=$('tdText').value.trim();if(!t){$('tdText').focus();toast('Bitte eine Aufgabe eingeben');return}m.todos.push({id:uid(),text:t,due:$('tdDue').value,note:$('tdNote').value.trim(),who:$('tdWho').value,st:'offen',done:false});save();toast('Aufgabe hinzugefügt');keep();break}
-    case 'tdsug':{const ex=m.todos.find(x=>x.text===v);if(ex){if(tst(ex)==='offen'&&!ex.note)m.todos=m.todos.filter(x=>x!==ex)}else m.todos.push({id:uid(),text:v,due:'',done:false});save();keep();break}
-    case 'tdst':{const t=m.todos.find(x=>x.id===v);setTst(t,b.dataset.s);save();toast(t.text+' → '+TST.find(x=>x.k===b.dataset.s).t);keep();break}
-    case 'tdrm':m.todos=m.todos.filter(x=>x.id!==v);save();keep();break;
+    case 'tdadd':{const t=$('tdText').value.trim();if(!t){$('tdText').focus();toast('Bitte eine Aufgabe eingeben');return}TL(m).push({id:uid(),text:t,due:$('tdDue').value,note:$('tdNote').value.trim(),who:$('tdWho').value,st:'offen',done:false});save();toast('Aufgabe hinzugefügt');keep();break}
+    case 'tdsug':{const ex=TL(m).find(x=>x.text===v);if(ex){if(tst(ex)==='offen'&&!ex.note)m[TK()]=TL(m).filter(x=>x!==ex)}else TL(m).push({id:uid(),text:v,due:'',done:false});save();keep();break}
+    case 'tdst':{const t=TL(m).find(x=>x.id===v);setTst(t,b.dataset.s);save();toast(t.text+' → '+TST.find(x=>x.k===b.dataset.s).t);keep();break}
+    case 'tdrm':m[TK()]=TL(m).filter(x=>x.id!==v);tdEdit=null;save();keep();break;
+    case 'todofor':todoFor=v;tdEdit=null;tdRmQ=null;keep();break;
+    case 'tdmv':{const fromK=TK(),toK=fromK==='todos'?'ptodos':'todos';const t=TL(m).find(x=>x.id===v);if(!t)break;m[fromK]=TL(m).filter(x=>x!==t);m[toK]=m[toK]||[];
+      if(!m[toK].some(x=>x.text===t.text))m[toK].push(Object.assign({},t,{id:uid()}));tdEdit=null;save();toast(toK==='ptodos'?'In deine persönlichen To-dos verschoben':'In die gemeinsamen To-dos verschoben');keep();break}
     case 'bnext':{const i=findIt(m,v);i.st=NEXT[i.st];save();toast(i.name+' → '+STK[i.st].t);keep();break}
     case 'pdf':packPdf(m);break;
     case 'copybuy':{const l=listText(m,['besorgen','offen']);copyText(l.length?'Noch zu besorgen / offen – '+m.name+(S.name?' ('+S.name+')':'')+':\n'+l.join('\n'):'Nichts mehr zu besorgen.');break}

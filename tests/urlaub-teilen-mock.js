@@ -54,6 +54,15 @@ const ok=(c,t)=>{console.log((c?'✔ ':'✘ ')+t);if(!c)fails.push(t)};const fai
   await A.pg.screenshot({path:SP+'u2-invite.png',fullPage:true});
   await A.pg.goto(APPURL+'#dokumente');await A.pg.waitForTimeout(300);await A.pg.setInputFiles('#docIn',[SP+'Flugdaten.pdf']);await A.pg.waitForTimeout(2000);
   ok(DB.files.length===1,'Dokument in gemeinsamer Tabelle');ok(!DB.app.some(x=>x.app.startsWith('urlaub_doc:')),'nicht mehr privat abgelegt');
+  // --- Gerhard: persönliche To-do und persönlicher Gegenstand
+  await A.pg.goto(APPURL+'#todo');await A.pg.click('[data-a="todofor"][data-v="mine"]');await A.pg.fill('#tdText','Geheimes Geschenk kaufen');await A.pg.click('[data-a="tdadd"]');
+  await A.pg.click('[data-a="todofor"][data-v="gemeinsam"]');ok(!(await A.pg.textContent('#view')).includes('Geheimes Geschenk'),'Persönliches To-do nicht in gemeinsamer Liste');
+  await A.pg.evaluate(()=>{const S=JSON.parse(localStorage.getItem('ul_data'));const m=S.missions.find(x=>x.id===S.cur);m.pitems=(m.pitems||[]).concat([{id:'pp1',cat:'Kleidung',sub:'',name:'Meine Brille',qty:1,st:'offen'}]);localStorage.setItem('ul_data',JSON.stringify(S))});
+  await A.pg.reload();await A.pg.waitForTimeout(1500);
+  await A.pg.goto(APPURL+'#packliste');ok(await A.pg.$('[data-a="packfor"][data-v="mine"]'),'Packliste: Auswahl Gemeinsam/Meine Liste');
+  await A.pg.click('[data-a="packfor"][data-v="mine"]');ok((await A.pg.textContent('#view')).includes('Meine Brille'),'Meine Liste zeigt persönlichen Gegenstand');await A.pg.click('[data-a="packfor"][data-v="gemeinsam"]');
+  await A.pg.waitForTimeout(2500);
+  ok(!JSON.stringify(DB.sh).includes('Geheimes Geschenk')&&!JSON.stringify(DB.sh).includes('Meine Brille'),'Persönliches nie auf dem Server geteilt');
   // --- Anna: Link öffnen
   const B=await dev();await B.pg.goto(APPURL+'#join='+code);await B.pg.waitForTimeout(300);
   ok(!(await B.pg.isHidden('#auth')),'Einladungslink zeigt Anmeldung');
@@ -67,6 +76,7 @@ const ok=(c,t)=>{console.log((c?'✔ ':'✘ ')+t);if(!c)fails.push(t)};const fai
   await B.pg.goto(APPURL+'#dokumente');await B.pg.waitForTimeout(400);await B.pg.click('.dmain');await B.pg.waitForTimeout(800);
   ok(await B.pg.$('#docv iframe'),'Anna öffnet Gerhards Dokument');await B.pg.click('[data-dv="close"]');
   // --- Gerhard sieht Annas To-do und Mitglieder
+  await B.pg.goto(APPURL+'#todo');await B.pg.waitForTimeout(300);ok(!(await B.pg.textContent('#view')).includes('Geheimes Geschenk'),'Anna sieht Gerhards persönliches To-do nicht');await B.pg.click('[data-a="todofor"][data-v="mine"]');ok(!(await B.pg.textContent('#view')).includes('Geheimes Geschenk'),'auch nicht in ihren eigenen');
   await A.pg.reload();await A.pg.waitForTimeout(2000);await A.pg.goto(APPURL+'#todo');await A.pg.waitForTimeout(300);
   ok((await A.pg.textContent('#view')).includes('Sonnencreme kaufen'),'Gerhard sieht Annas To-do');
   await A.pg.goto(APPURL+'#urlaube');await A.pg.click('[data-a="editm"]');await A.pg.waitForTimeout(200);
