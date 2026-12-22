@@ -83,9 +83,22 @@ const ok=(c,t)=>{console.log((c?'✔ ':'✘ ')+t);if(!c)fails.push(t)};const fai
   const mem=await A.pg.$$eval('.arow .an',e=>e.map(x=>x.textContent));ok(mem.some(x=>x.includes('Anna')),'Mitglieder: '+mem.join(', '));
   await A.pg.screenshot({path:SP+'u4-members.png',fullPage:true});
   // --- Fremder sieht nichts
+  // --- Stückweise übernehmen: 4 Badehosen, Gerhard und Anna nehmen je 1
+  await A.pg.goto(APPURL+'#packliste');await A.pg.waitForTimeout(300);await A.pg.click('.iname:has-text("Badehose")');
+    await A.pg.fill('[data-iq]','4');await A.pg.dispatchEvent('[data-iq]','change');await A.pg.waitForTimeout(300);
+  await A.pg.click('[data-a="itake"]');await A.pg.waitForTimeout(2500);
+  await B.pg.reload();await B.pg.waitForTimeout(2000);await B.pg.goto(APPURL+'#packliste');await B.pg.waitForTimeout(300);
+  ok((await B.pg.textContent('#view')).includes('3 noch frei · g 1'),'Anna sieht: 3 noch frei · g 1');
+  await B.pg.click('.iname:has-text("Badehose")');await B.pg.fill('#tk_'+(await B.pg.getAttribute('[data-a="itake"]','data-v')),'2');await B.pg.click('[data-a="itake"]');await B.pg.waitForTimeout(2500);
+  await A.pg.reload();await A.pg.waitForTimeout(2000);await A.pg.evaluate(()=>{location.hash='#packliste'});await A.pg.waitForTimeout(300);
+  const tv=await A.pg.textContent('#view');ok(tv.includes('4× Badehose'),'Gemeinsam weiterhin 4× Badehose');ok(tv.includes('1 noch frei · Anna 2 · du 1'),'Vermerk: 1 noch frei · Anna 2 · du 1');
+  await A.pg.screenshot({path:SP+'u3-takes.png',fullPage:true});
+  await A.pg.click('[data-a="packfor"][data-v="mine"]');const mv=await A.pg.textContent('#view');ok(mv.includes('Badehose')&&mv.includes('aus der gemeinsamen Liste'),'Meine Liste: 1 Badehose aus gemeinsamer Liste');
+  await A.pg.click('.iname:has-text("Badehose")');await A.pg.click('[data-a="iback"]');await A.pg.click('[data-a="packfor"][data-v="gemeinsam"]');
+  ok((await A.pg.textContent('#view')).includes('2 noch frei · Anna 2'),'Zurückgelegt: 2 noch frei · Anna 2');await A.pg.waitForTimeout(2500);
   const C=await dev();await C.pg.goto(APPURL);await login(C.pg,'fremd@x.at');ok(!(await C.pg.textContent('#view')).includes('Kroatien'),'Fremder sieht nichts');
   // --- Gerhard entfernt Anna
-  await A.pg.click('[data-a="memrm"]');await A.pg.click('[data-a="memrm"]');await A.pg.waitForTimeout(800);
+  await A.pg.goto(APPURL+'#urlaube');await A.pg.click('[data-a="editm"]');await A.pg.waitForTimeout(200);  await A.pg.click('[data-a="memrm"]');await A.pg.click('[data-a="memrm"]');await A.pg.waitForTimeout(800);
   ok(DB.mem.length===1,'Anna entfernt');
   await B.pg.reload();await B.pg.waitForTimeout(2000);ok(!(await B.pg.textContent('#view')).includes('Kroatien 2027'),'Anna hat keinen Zugriff mehr');
   console.log('fails',fails,'errors',errors);await br.close();process.exit(fails.length||errors.length?1:0)})();
